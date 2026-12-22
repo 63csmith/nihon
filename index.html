@@ -233,7 +233,7 @@ function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'
  const save=()=>{const o=read();if(!o.name){$('n').focus();return Promise.resolve(null)}dlg.close();if(id){const p={};for(const i in o)if(o[i]!==(get(id)[i]??''))p[i]=o[i];return(Object.keys(p).length?put(id,p):Promise.resolve()).then(()=>id)}
   stop=o.leg||stop;return store.add({kind:k,leg:x.leg||S().id,...o,who:k==='do'?{[me]:true}:{}}).then(n=>{toast('Added '+o.name);return n}).catch(()=>{toast('That didn’t save. Try again.');form(null,null,{...x,...o});return null})};
  $('fm').onsubmit=e=>{e.preventDefault();save()};if($('pb'))$('pb').onclick=()=>save().then(n=>n&&setPin(n));if($('td'))$('td').onclick=()=>{dlg.close();put(id,{gone:true},'Deleted '+x.name)}}
-$('mebtn').onclick=()=>{open('Hi, '+me,`<p>Your votes are saved under this name. Open the link on another phone, use the same name, and they’ll be there.</p><div class="row"><button id="sw">I’m someone else</button><button id="lo" class="quiet">Sign out</button></div>${store.demo?'<p class="sm mute">This is the mockup. Nothing here changes the Google Sheet.</p>':''}`);$('sw').onclick=()=>{dlg.close();me='';mem.set('me',null);login(2)};$('lo').onclick=()=>{dlg.close();store.stop?.();me=code='';mem.set('me',null);mem.set('code',null);login(1)}};
+$('mebtn').onclick=()=>{open('Hi, '+me,`<p>Your votes are saved under this name. Open the link on another phone, use the same name, and they’ll be there.</p><div class="row"><button id="sw">I’m someone else</button><button id="lo" class="quiet">Sign out</button></div>${store.demo?'<p class="sm mute">This is the mockup. Nothing here changes the Google Sheet.</p>':''}`);$('sw').onclick=()=>{dlg.close();me='';mem.set('me',null);login(2)};$('lo').onclick=()=>{dlg.close();store.stop?.();me=code='';mem.set('me',null);mem.set('code',null);if(!store.demo)try{history.replaceState(null,'',location.pathname)}catch{}login(1)}};
 
 /* ---------- map ---------- */
 const mx=l=>l-135,my=l=>-(Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI)+38.6,ilat=y=>(Math.atan(Math.exp((38.6-y)*Math.PI/180))*360/Math.PI)-90;
@@ -273,12 +273,12 @@ $('f1').onsubmit=async e=>{e.preventDefault();const c=$('code').value,b=$('f1').
 const enter=n=>{n=n.trim().replace(/\s+/g,' ').replace(/[.,<>]/g,'').slice(0,24);if(!n)return;const same=D.people.find(p=>p.toLowerCase()===n.toLowerCase());me=same||n[0].toUpperCase()+n.slice(1);mem.set('me',me);store.join(me).catch(()=>{});start()};
 $('f2').onsubmit=e=>{e.preventDefault();enter($('nm').value)};$('names').onclick=e=>{const b=e.target.closest('button');if(b)enter(b.textContent)};$('recode').onclick=()=>login(1);
 function pull(){D=store.get();if(!D.people.includes(me)&&me)D.people=[...D.people,me];D.people.sort()}
-function start(){pull();stop=D.stops.some(s=>s.id===mem.get('stop'))?mem.get('stop'):D.stops[0]?.id;live=true;$('login').hidden=true;$('app').hidden=false;render()}
+function start(){pull();stop=D.stops.some(s=>s.id===mem.get('stop'))?mem.get('stop'):D.stops[0]?.id;live=true;if(!store.demo&&code)try{history.replaceState(null,'',location.pathname+'?code='+encodeURIComponent(code))}catch{}$('login').hidden=true;$('app').hidden=false;render()}
 live2.kick=()=>{mem.set('code',null);if(dlg.open)dlg.close();login(1);fail('The family code has changed. Ask for the new one.')};
 store.cb=()=>{if(!live)return;pull();render();if(dlg.open&&sheet&&!/^(SELECT|INPUT)$/.test(document.activeElement?.tagName))sheet()};
 (async()=>{try{await store.start()}catch(e){$('login').hidden=false;$('f1').hidden=true;fail(e?.code==='nodb'?'Sign in to Claude to try this mockup.':'Couldn’t reach the trip. Check your connection and reload.');return}
- me=mem.get('me')||'';let h='';try{h=decodeURIComponent(location.hash.slice(1)).trim().toUpperCase()}catch{}code=mem.get('code')||'';
- let inside=false;try{if(code)inside=await store.open(code,!!me);if(!inside&&h&&h!==code){inside=await store.open(h);if(inside)mem.set('code',code=h)}}catch{login(1);$('code').value=code||h;fail('Couldn’t reach the trip. Check your connection and try again.');return}
+ me=mem.get('me')||'';let h='';try{h=(new URLSearchParams(location.search).get('code')||decodeURIComponent(location.hash.slice(1))).trim().toUpperCase()}catch{}code=mem.get('code')||'';
+ let inside=false;try{if(h&&h!==code){inside=await store.open(h);if(inside)mem.set('code',code=h)}if(!inside&&code)inside=await store.open(code,!!me)}catch{login(1);$('code').value=code||h;fail('Couldn’t reach the trip. Check your connection and try again.');return}
  if(!inside){login(1);if(h)$('code').value=h}else if(!me)login(2);else start();
  const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,stop}));const s=hot?.data;if(s&&live){tab=['spots','stays','map','todo'].includes(s.tab)?s.tab:tab;stop=s.stop||stop;render()}})();
 }
