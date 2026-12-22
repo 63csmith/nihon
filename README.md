@@ -1,6 +1,6 @@
 # Family trip
 
-A phone app for planning a family trip together: vote on where to stay, say what you're interested in, and add spots from Google Maps.
+A phone app for planning a family trip together: vote on where to stay, say what you're interested in, and add spots by pasting a link.
 
 - One static page, no build step. Works offline and can be added to the Home Screen.
 - The trip itself lives in a private Google Sheet. A small Google Apps Script reads and writes it, and only answers with the right family code. **No trip details belong in this repo.**

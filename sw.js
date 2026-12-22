@@ -1,5 +1,5 @@
 // Keeps the app opening without a connection. Bump VERSION when any file here changes.
-const VERSION = 'trip-v5';
+const VERSION = 'trip-v6';
 const FONTS = 'trip-fonts';
 const SHELL = ['./', './index.html', './config.js', './map-zoom.js', './geo.json', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
