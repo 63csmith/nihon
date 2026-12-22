@@ -33,7 +33,9 @@ button,.btn,input:not([type=checkbox]),select,textarea{min-height:48px;border:1p
 #login :focus-visible{outline-color:#fff}#err{background:#fff;color:#9c1f45;border-radius:12px;padding:10px 14px;font-weight:700}
 #names{display:flex;flex-wrap:wrap;gap:8px}#names button{background:#ffffff24;color:#fff;border:0}
 #login .quiet{color:#fff}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700;margin:0}#boot:has(~#login:not([hidden])),#boot:has(~#app:not([hidden])){display:none}
 </style>
+<p id="boot" role="status">Opening the trip…</p>
 <main id="login" hidden>
 <div><h1 id="lt">Family trip</h1><p id="ls" style="margin-top:8px">Vote on where we stay and what we do.</p></div>
 <form id="f1"><label for="code">Family code<input id="code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required></label><button class="go">Open the trip</button></form>
@@ -161,7 +163,8 @@ const daysOf=s=>{const o=[];for(let t=+D8(s.from);t<=+D8(s.to);t+=864e5)o.push(n
 const S=()=>D.stops.find(s=>s.id===stop)||D.stops[0]||{id:'',name:'',from:'2027-01-01',to:'2027-01-01'},si=id=>Math.max(0,D.stops.findIndex(s=>s.id===id)),get=id=>D.items.find(x=>x.id===id);
 const its=(k,s)=>D.items.filter(x=>!x.gone&&x.name&&x.kind===k&&(!s||x.leg===s)),inn=x=>Object.keys(x.who||{}).filter(n=>x.who[n]).sort();
 const byIn=(a,b)=>inn(b).length-inn(a).length||label(a).localeCompare(label(b)),byTime=(a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name);
-const label=x=>{const same=D.items.filter(y=>!y.gone&&y.kind===x.kind&&y.leg===x.leg&&y.name.trim()===x.name.trim()).length>1,w=x.place||x.area;return same&&w?x.name.trim()+', '+w.replace(/, (Kyoto, )?Japan$/,''):x.name.trim()};
+const real=x=>{const m=/^(airbnb|hotel|vrbo)$/i.test(x.name.trim())&&(x.link||'').match(/booking\.com\/hotel\/[a-z]{2}\/([a-z0-9-]+)/i);return m?m[1].split('-').map(w=>w&&w[0].toUpperCase()+w.slice(1)).join(' '):''};
+const label=x=>{const n=real(x);if(n)return n;const same=D.items.filter(y=>!y.gone&&y.kind===x.kind&&y.leg===x.leg&&y.name.trim()===x.name.trim()).length>1,w=x.place||x.area;return same&&w?x.name.trim()+', '+w.replace(/, (Kyoto, )?Japan$/,''):x.name.trim()};
 const time=t=>{if(!t)return'';const[h,m]=t.split(':');return(h%12||12)+':'+m+(h<12?' am':' pm')};
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1),you=a=>[...a.filter(n=>n===me).map(()=>'You'),...a.filter(n=>n!==me)];
 const gmap=x=>isMap(x.link)&&url(x.link)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.place?x.name+', '+x.place:x.name+' '+(D.stops.find(s=>s.id===x.leg)?.name||'')+' Japan');
