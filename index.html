@@ -39,7 +39,7 @@ button,.btn,input:not([type=checkbox]),select,textarea{min-height:48px;border:1p
 <main id="login" hidden>
 <div><h1 id="lt">Family trip</h1><p id="ls" style="margin-top:8px">Vote on where we stay and what we do.</p></div>
 <form id="f1"><label for="code">Family code<input id="code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required></label><button class="go">Open the trip</button></form>
-<form id="f2" hidden><label for="nm">What’s your name?<input id="nm" autocapitalize="words" autocomplete="given-name" maxlength="24" enterkeyhint="go" required></label><button class="go">Let’s go</button><p class="sm">Or tap your name:</p><div id="names"></div><button type="button" class="quiet" id="recode">Use a different code</button></form>
+<form id="f2" hidden><label for="nm">What’s your name?<input id="nm" autocapitalize="words" autocomplete="given-name" maxlength="21" enterkeyhint="go" required></label><button class="go">Let’s go</button><p class="sm">Or tap your name:</p><div id="names"></div><button type="button" class="quiet" id="recode">Use a different code</button></form>
 <p id="err" role="alert" hidden></p><p id="demo" class="sm" hidden>This is the mockup. The code is <b id="dc"></b>, and votes here don’t reach the Google Sheet.</p>
 </main>
 
@@ -62,6 +62,7 @@ nav i{position:absolute;top:2px;left:calc(50% + 8px);background:#b8386a;color:#f
 .ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
 .nm{border:0;background:none;padding:0;min-height:36px;text-align:left;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .in{min-width:124px;padding-inline:12px;display:inline-flex;gap:6px;align-items:center;justify-content:center}.in svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.in[aria-pressed=true]{background:var(--c);color:var(--on);border-color:var(--c)}
+.v{display:flex;gap:6px}.th{min-width:60px;min-height:48px;padding-inline:10px;display:inline-flex;gap:6px;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}.th svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.th[data-no] svg{transform:rotate(180deg)}.th[aria-pressed=true]{background:var(--c);color:var(--on);border-color:var(--c)}.th[data-no][aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.v.wide .th{flex:1}
 .flag{grid-column:1/-1;display:block;border:1.5px solid var(--pink);border-radius:12px;padding:7px 12px;margin:4px 0;font-size:15px;line-height:1.4}.flag b{color:var(--c);display:inline;font-size:inherit}.who{grid-column:1/-1;font-size:15px;color:var(--mute)}.who b{color:var(--c)}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}.hd h2{font-size:25px}.hd .go{flex:none;min-height:44px;padding:6px 16px}
 .flt{display:flex;justify-content:space-between;gap:6px}.seg{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:2px}.flt button,.seg button{border:0;min-height:44px;padding:6px 11px;border-radius:12px;font-size:15px;background:none;white-space:nowrap}.flt>button{border:1px solid var(--line);border-radius:14px;background:var(--bg);min-height:50px}.flt [aria-pressed=true],.seg [aria-pressed=true]{background:var(--pink);color:var(--deep);border-color:var(--pink)}
@@ -151,11 +152,13 @@ const live2={base:null,v:'',ops:[],sending:0,code:'',cb:null,wait:0,timer:0,stat
  get(){const b=this.base||{title:'Family trip',stops:[],people:[],items:[]},it=new Map(b.items.map(x=>[x.id,{...x,who:{...x.who}}])),people=[...b.people];
   for(const x of this.ops){const y=it.get(x.id);if(x.t==='add'){if(!y)it.set(x.id,{...x.d,id:x.id,gone:false,who:{...x.d.who}})}else if(x.t==='join'){if(!people.includes(x.n))people.push(x.n)}
    else if(y){if(x.t==='who')y.who[x.n]=x.on;else if(x.t==='done')y.done=x.on;else if(x.t==='del')it.delete(x.id);else if(x.t==='edit')Object.assign(y,x.p)}}
-  return{title:b.title,stops:b.stops,people,items:[...it.values()]}},
+  return{title:b.title,stops:b.stops,people:people.filter(n=>!isNo(n)),items:[...it.values()]}},
  join(n){return this.base.people.includes(n)?Promise.resolve():this.push({t:'join',n})},
  save(id,p){const{who,done,gone,...e}=p,a=[];if(gone)a.push({t:'del',id});if(Object.keys(e).length)a.push({t:'edit',id,p:e});if(done!==undefined)a.push({t:'done',id,on:!!done});for(const n in who||{})a.push({t:'who',id,n,on:!!who[n]});return this.push(...a)},
  add(d,old){const id=old||'app-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{gone,id:_,...x}=d;return this.push({t:'add',id,d:x}).then(()=>{this.cb?.();return id})},
  link(text,leg){return this.call({a:'link',text,leg}).then(o=>o.place)}};
+/* A thumbs down is kept beside the thumbs up in the sheet's Interest column, as the name with a mark after it: "Chris 👎". */
+const NO=' 👎',isNo=n=>/\s*👎\s*$/u.test(n),bare=n=>n.replace(/\s*👎\s*$/u,'');
 const API=window.TRIP_API||'',store=API?live2:demo;
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -168,8 +171,9 @@ const D8=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-
 const wd=s=>fmt(s,{weekday:'short'}),dn=s=>D8(s).getUTCDate(),nice=s=>fmt(s,{weekday:'short',month:'short',day:'numeric'});
 const daysOf=s=>{const o=[];for(let t=+D8(s.from);t<=+D8(s.to);t+=864e5)o.push(new Date(t).toISOString().slice(0,10));return o};
 const S=()=>D.stops.find(s=>s.id===stop)||D.stops[0]||{id:'',name:'',from:'2027-01-01',to:'2027-01-01'},si=id=>Math.max(0,D.stops.findIndex(s=>s.id===id)),get=id=>D.items.find(x=>x.id===id);
-const its=(k,s)=>D.items.filter(x=>!x.gone&&x.name&&x.kind===k&&(!s||x.leg===s)),inn=x=>Object.keys(x.who||{}).filter(n=>x.who[n]).sort();
-const byIn=(a,b)=>inn(b).length-inn(a).length||label(a).localeCompare(label(b)),byTime=(a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name);
+const its=(k,s)=>D.items.filter(x=>!x.gone&&x.name&&x.kind===k&&(!s||x.leg===s)),inn=x=>Object.keys(x.who||{}).filter(n=>x.who[n]&&!isNo(n)).sort(),
+ out=x=>{const up=inn(x);return Object.keys(x.who||{}).filter(n=>x.who[n]&&isNo(n)).map(bare).filter(n=>n&&!up.includes(n)).sort()},mine=x=>inn(x).includes(me)?1:out(x).includes(me)?-1:0;
+const byIn=(a,b)=>inn(b).length-out(b).length-inn(a).length+out(a).length||inn(b).length-inn(a).length||label(a).localeCompare(label(b)),byTime=(a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name);
 const real=x=>{const m=/^(airbnb|hotel|vrbo)$/i.test(x.name.trim())&&(x.link||'').match(/booking\.com\/hotel\/[a-z]{2}\/([a-z0-9-]+)/i);return m?m[1].split('-').map(w=>w&&w[0].toUpperCase()+w.slice(1)).join(' '):''};
 const label=x=>{const n=real(x);if(n)return n;const same=D.items.filter(y=>!y.gone&&y.kind===x.kind&&y.leg===x.leg&&y.name.trim()===x.name.trim()).length>1,w=x.place||x.area;return same&&w?x.name.trim()+', '+w.replace(/, (Kyoto, )?Japan$/,''):x.name.trim()};
 const time=t=>{if(!t)return'';const[h,m]=t.split(':');return(h%12||12)+':'+m+(h<12?' am':' pm')};
@@ -186,12 +190,15 @@ const lead=s=>{const o=its('stay',s).sort(byIn),m=o[0]?inn(o[0]).length:0;return
 const CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
 /* In a note, whatever follows "Heads up:" gets its own highlighted line. */
 const split=t=>{const m=String(t||'').match(/^([\s\S]*?)\s*heads up:\s*([\s\S]+)$/i);return m?[m[1],m[2]]:[t||'','']},flag=(t,el='p')=>t?`<${el} class="flag"><b>Heads up:</b> ${esc(t)}</${el}>`:'';
-const ev=x=>{const [nt,hu]=split(x.notes),w=inn(x),on=!!x.who?.[me];return`<li class="ev"><button class="nm" data-open="${esc(x.id)}">${esc(label(x))}</button><button class="in" data-in="${esc(x.id)}" aria-pressed="${on}" aria-label="Interested in ${esc(label(x))}">${on?CK:''}Interested</button>${nt||x.cat?`<p class="who">${[x.cat,nt].filter(Boolean).map(esc).join('. ')}</p>`:''}${flag(hu)}<p class="who">${w.length?`<b>${w.length} interested:</b> ${esc(list(you(w)))}`:'No votes yet'}</p></li>`};
+const TH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3V10zM7 10l5-7c1.7 0 2.6 1.3 2.2 2.9L13.3 9H19a2 2 0 0 1 2 2.4l-1.5 7.8A2.2 2.2 0 0 1 17.3 21H7"/></svg>';
+const thumbs=(x,wide)=>{const v=mine(x),u=inn(x).length,d=out(x).length,l=esc(label(x));return`<div class="v${wide?' wide':''}" role="group" aria-label="Your vote on ${l}"><button class="th" data-in="${esc(x.id)}" aria-pressed="${v>0}" aria-label="Thumbs up for ${l}, ${u} so far">${TH}${u||''}</button><button class="th" data-no="${esc(x.id)}" aria-pressed="${v<0}" aria-label="Thumbs down for ${l}, ${d} so far">${TH}${d||''}</button></div>`};
+const tally=x=>{const u=inn(x),d=out(x),r=(a,t)=>a.length?`<p class="who"><b>${a.length} ${t}:</b> ${esc(list(you(a)))}</p>`:'';return r(u,'interested')+r(d,'not interested')||'<p class="who">No votes yet</p>'};
+const ev=x=>{const [nt,hu]=split(x.notes);return`<li class="ev"><button class="nm" data-open="${esc(x.id)}">${esc(label(x))}</button>${thumbs(x)}${nt||x.cat?`<p class="who">${[x.cat,nt].filter(Boolean).map(esc).join('. ')}</p>`:''}${flag(hu)}${tally(x)}</li>`};
 /* Food or things to do comes from the Category column. The choice holds across stops and on the map until it is changed. */
 const isFood=x=>/\b(dining|dinner|food|restaurants?|eat|eating|caf[eé]s?|drinks?|lunch|breakfast|snacks?|bars?)(?![a-zé])/i.test(x.cat||'');
-let sort='',nv=false,held=new Set;const fresh=()=>{orderFor='';held=new Set(D.items.filter(x=>!x.who?.[me]).map(x=>x.id))},all=()=>{sort='';nv=false;fresh()};
+let sort='',nv=false,held=new Set;const fresh=()=>{orderFor='';held=new Set(D.items.filter(x=>!mine(x)).map(x=>x.id))},all=()=>{sort='';nv=false;fresh()};
 /* A spot voted on while "Not voted" is on stays put until you change the filter or come back, so it doesn't vanish under your thumb. */
-const shown=x=>!sort&&!nv||x.kind==='do'&&(!sort||(sort==='food')===isFood(x))&&(!nv||held.has(x.id)||!x.who?.[me]);
+const shown=x=>!sort&&!nv||x.kind==='do'&&(!sort||(sort==='food')===isFood(x))&&(!nv||held.has(x.id)||!mine(x));
 const bar=()=>`<div class="seg">${[['','All'],['food','Food'],['do','Things to do']].map(([k,t])=>`<button data-f="${k||'all'}" aria-pressed="${sort===k}">${t}</button>`).join('')}</div><button data-f="nv" aria-pressed="${nv}" aria-label="Only spots you haven’t voted on">Not voted</button>`;
 function pickF(f){if(f==='nv')nv=!nv;else if(f==='reset')all();else sort=f==='all'?'':f;fresh();render();const u=$('list').querySelector('.flt'),v=$('view');if(tab==='spots'&&u){const y=u.previousElementSibling.offsetTop+u.previousElementSibling.offsetHeight;if(v.scrollTop>y)v.scrollTop=y}}
 /* most wanted first, but the order only changes when you come back to the list, so nothing jumps under your thumb */
@@ -199,13 +206,13 @@ let order=null,orderFor='';function ranked(s){if(orderFor!==s){order=its('do',s)
 function vSpots(){const s=S(),l=lead(s.id),n=ranked(s.id),a=n.filter(shown);let h=`<div class="s${si(s.id)}">`;
  h+=!l.o.length?`<button class="stay" data-new="stay"><b>No places to stay listed yet</b><span class="mute">Tap to add one for ${esc(s.name)}</span></button>`
  :`<button class="stay ${l.mine?'':'todo'}" data-go="stays"><b>${l.mine?`You voted for ${esc(label(l.mine))}`:`Vote for where we stay in ${esc(s.name)}`}</b><span class="mute">${l.top.length>1?`Tied at ${l.m} vote${l.m>1?'s':''} each`:l.top.length?`${esc(label(l.top[0]))} is ahead with ${l.m} vote${l.m>1?'s':''}`:`${l.o.length} option${l.o.length>1?'s':''}, no votes yet`}</span></button>`;
- return h+`<div class="hd"><h2>Pick your spots</h2><button class="go" data-new="do">Add a spot</button></div>${n.length?`<div class="flt" role="group" aria-label="Show">${bar()}</div>`:''}${a.length?`<ul>${a.map(ev).join('')}</ul>`:n.length?`<p style="margin-top:14px">${nv?`You’ve voted on every ${sort==='food'?'food spot':sort?'thing to do':'spot'} here.`:sort==='food'?`No food spots for ${esc(s.name)} yet. Know a good one? Add it.`:`Nothing to do for ${esc(s.name)} yet. Add the first one.`}</p><button data-f="reset" style="margin-top:12px">Show all spots</button>`:'<p style="margin-top:14px">Nothing here yet. Add the first spot and see who’s interested.</p>'}</div>`}
+ return h+`<div class="hd"><h2>Pick your spots</h2><button class="go" data-new="do">Add a spot</button></div>${n.length?`<div class="flt" role="group" aria-label="Show">${bar()}</div>`:''}${a.length?`<ul>${a.map(ev).join('')}</ul>`:n.length?`<p style="margin-top:14px">${nv?`You’ve voted on every ${sort==='food'?'food spot':sort?'thing to do':'spot'} here.`:sort==='food'?`No food spots for ${esc(s.name)} yet. Know a good one? Add it.`:`Nothing to do for ${esc(s.name)} yet. Add the first one.`}</p><button data-f="reset" style="margin-top:12px">Show all spots</button>`:'<p style="margin-top:14px">Nothing here yet. Add the first spot and see what everyone thinks.</p>'}</div>`}
 function vStays(){const s=S(),l=lead(s.id),v=D.people.filter(n=>l.o.some(x=>x.who?.[n])),w=D.people.filter(n=>!v.includes(n));let h=`<div class="s${si(s.id)}"><h2 style="font-size:27px">Where should we stay in ${esc(s.name)}?</h2>`;
  if(l.o.length)h+=`<p class="mute" style="margin-top:6px">One vote each. Tap another one to switch.</p><div role="radiogroup" aria-label="Places to stay">`+[...l.o].sort((a,b)=>label(a).localeCompare(label(b))).map(x=>{const n=inn(x),on=!!x.who?.[me];return`<button class="opt" role="radio" aria-checked="${on}" data-stay="${esc(x.id)}"><span class="dot">${CK}</span><span><b class="t">${esc(label(x))}</b><span class="sm">${esc(split(x.notes)[0]||'No price yet')}</span>${flag(split(x.notes)[1],'span')}<span class="bar"><i style="width:${D.people.length?n.length/D.people.length*100:0}%"></i></span><span class="sm mute">${n.length?`${n.length} vote${n.length>1?'s':''}: ${esc(list(you(n)))}`:'No votes yet'}</span></span></button><button class="quiet sm" data-open="${esc(x.id)}">Photos, map and details</button>`}).join('')+`</div><p class="sm" style="margin-top:18px">${w.length?`<b>Still to vote:</b> ${esc(list(you(w)))}`:'<b>Everyone has voted.</b>'}</p>`;
  else h+=`<p style="margin-top:10px">Nothing to vote on yet. Find a place and add it here so everyone can weigh in.</p>`;
  return h+`<button class="${l.o.length?'add':'go'}" style="width:100%;margin-top:16px" data-new="stay">Add a place to stay</button></div>`}
 function vTodo(){const a=its('todo').sort((a,b)=>!!a.done-!!b.done||a.name.localeCompare(b.name));return`<h2 style="font-size:27px">Before we go</h2><div style="margin-top:12px">`+(a.map(x=>`<div class="todo-r ${x.done?'done':''}"><input type="checkbox" data-done="${esc(x.id)}" ${x.done?'checked':''} aria-label="${esc(x.name)} done"><button class="nm" data-edit="${esc(x.id)}">${esc(x.name)}</button></div>`).join('')||'<p>Nothing to do yet.</p>')+`</div><button class="add" style="margin-top:14px" data-new="todo">Add a to-do</button>`}
-function render(){if(!live)return;D={...D};const f=document.activeElement,key=f&&$('app').contains(f)&&['in','stay','open','done','add','new','go','edit','f'].map(k=>f.dataset[k]&&`[data-${k}="${CSS.escape(f.dataset[k])}"]`).find(Boolean);
+function render(){if(!live)return;D={...D};const f=document.activeElement,key=f&&$('app').contains(f)&&['in','no','stay','open','done','add','new','go','edit','f'].map(k=>f.dataset[k]&&`[data-${k}="${CSS.escape(f.dataset[k])}"]`).find(Boolean);
  $('title').textContent=D.title;$('mebtn').textContent=me;const four=D.stops.length;$('stops').hidden=tab==='todo';
  $('stops').innerHTML=D.stops.map(s=>`<button data-s="${esc(s.id)}" aria-pressed="${s.id===S().id}">${esc(s.name)}<small>${dn(s.from)}${s.to!==s.from?' to '+dn(s.to):''}</small></button>`).join('');
  document.querySelectorAll('nav [data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
@@ -215,9 +222,10 @@ $('stops').onclick=e=>{const b=e.target.closest('[data-s]');if(b){stop=b.dataset
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b)go(b.dataset.t)};
 function go(t){tab=t;fresh();render();$('view').scrollTop=0;if(t==='map')requestAnimationFrame(()=>fit(true))}
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.f)pickF(d.f);else if(d.in)flip(d.in);else if(d.stay)voteStay(d.stay);else if(d.open)detail(d.open);else if(d.new)form(null,{kind:d.new,leg:S().id});else if(d.go)go(d.go);else if(d.edit)form(d.edit)};
+ if(d.f)pickF(d.f);else if(d.in)vote(d.in,1);else if(d.no)vote(d.no,-1);else if(d.stay)voteStay(d.stay);else if(d.open)detail(d.open);else if(d.new)form(null,{kind:d.new,leg:S().id});else if(d.go)go(d.go);else if(d.edit)form(d.edit)};
 $('list').onchange=e=>{const d=e.target.dataset;if(d.done)put(d.done,{done:e.target.checked})};
-function flip(id){put(id,{who:{[me]:!get(id).who?.[me]}})}
+/* Tapping the same thumb again takes the vote back. */
+function vote(id,v){const x=get(id),to=mine(x)===v?0:v,w={};for(const[n,on]of[[me,to>0],[me+NO,to<0]])if(!!x.who?.[n]!==on)w[n]=on;put(id,{who:w})}
 function voteStay(id){const x=get(id),on=!!x.who?.[me];its('stay',x.leg).filter(y=>y.id!==id&&y.who?.[me]).forEach(y=>put(y.id,{who:{[me]:false}}));put(id,{who:{[me]:!on}});toast(on?'Vote removed':'You voted for '+label(x))}
 
 /* ---------- bottom sheets ---------- */
@@ -227,9 +235,9 @@ const opts=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':'
 function detail(id){const x=get(id);if(!x)return;sheet=()=>detail(id);const w=inn(x),st=x.kind==='stay',on=!!x.who?.[me];
  open(label(x),`<p class="mute">${[x.cat,x.area&&x.area[0].toUpperCase()+x.area.slice(1),x.place].filter(Boolean).map(esc).join(' · ')}</p>${split(x.notes)[0]?`<p>${esc(split(x.notes)[0])}</p>`:''}${flag(split(x.notes)[1])}${x.tip?`<p style="color:var(--c)"><b>${esc(x.tip)}</b></p>`:''}
  <div class="row">${url(x.link)&&!isMap(x.link)?`<a class="btn" href="${esc(url(x.link))}" target="_blank" rel="noopener">${st?'See photos':'Website'}</a>`:''}<a class="btn" href="${esc(gmap(x))}" target="_blank" rel="noopener">Google Maps</a>${x.lat?`<button data-m="${esc(id)}">Our map</button>`:''}</div>
- <button class="in" id="bin" aria-pressed="${on}" style="width:100%">${st?(on?'You voted for this':'Vote for this'):'Interested'}</button><p class="sm mute">${w.length?esc(list(you(w)))+(st?' voted for this':w.length===1&&w[0]!==me?' is interested':' are interested'):st?'No votes yet':'No votes yet'}</p>
+ ${st?`<button class="in" id="bin" aria-pressed="${on}" style="width:100%">${on?'You voted for this':'Vote for this'}</button><p class="sm mute">${w.length?esc(list(you(w)))+' voted for this':'No votes yet'}</p>`:thumbs(x,true)+tally(x)}
  <div class="row"><button id="ded">Edit</button><button class="quiet" id="ddel">Delete</button></div>`,'s'+si(x.leg));
- $('bin').onclick=()=>{st?voteStay(id):flip(id);detail(id)};$('ded').onclick=()=>form(id);$('ddel').onclick=()=>{dlg.close();put(id,{gone:true},'Deleted '+label(x))};
+ if(st)$('bin').onclick=()=>{voteStay(id);detail(id)};else for(const b of $('body').querySelectorAll('.th'))b.onclick=()=>{const k=b.dataset.no?'no':'in';vote(id,k==='no'?-1:1);detail(id);$('body').querySelector(`[data-${k}]`).focus()};$('ded').onclick=()=>form(id);$('ddel').onclick=()=>{dlg.close();put(id,{gone:true},'Deleted '+label(x))};
  $('body').querySelector('[data-m]')?.addEventListener('click',()=>{dlg.close();stop=x.leg;if(!shown(x))all();go('map');setTimeout(()=>fly(x),80)})}
 function readLink(text){text=text.trim();const u=(text.match(/https?:\/\/\S+/)||[])[0]||'',o={url:u.replace(/^http:/,'https:'),name:'',place:'',lat:null,lng:null};const ex=text.replace(u,'').split('\n').map(s=>s.trim()).filter(Boolean);o.name=ex[0]||'';o.place=ex[1]||'';
  const dec=s=>{try{return decodeURIComponent(s.replace(/\+/g,' '))}catch{return s}};let m=u.match(/\/place\/([^/@?]+)/)||u.match(/[?&](?:q|query)=([^&]+)/);if(m){const n=dec(m[1]);if(!/^[-\d.,\s]+$/.test(n)){const[a,...r]=n.split(',');o.name=o.name||a.trim();o.place=o.place||r.join(',').trim()}}
@@ -350,7 +358,7 @@ new MutationObserver(()=>draw()).observe(document.documentElement,{attributeFilt
 const fail=m=>{$('err').hidden=!m;$('err').textContent=m||''};
 function login(step){live=false;$('app').hidden=true;$('login').hidden=false;fail();$('f1').hidden=step!==1;$('f2').hidden=step!==2;if(step===2){D=store.get();$('lt').textContent=D.title;$('names').innerHTML=D.people.map(n=>`<button type="button">${esc(n)}</button>`).join('');$('nm').value=''}else $('lt').textContent='Family trip';$('demo').hidden=!store.demo||step!==1;$('dc').textContent=store.hint||''}
 $('f1').onsubmit=async e=>{e.preventDefault();const c=$('code').value,b=$('f1').querySelector('button');if(!c.trim())return;fail();b.disabled=true;b.textContent='Opening…';try{if(await store.open(c)){code=c.trim().toUpperCase();mem.set('code',code);login(2)}else{fail('That code doesn’t match. Check the message with the link.');$('code').select()}}catch{fail('Couldn’t reach the trip. Check your connection and try again.')}b.disabled=false;b.textContent='Open the trip'};
-const enter=n=>{n=n.trim().replace(/\s+/g,' ').replace(/[.,<>]/g,'').slice(0,24);if(!n)return;const same=D.people.find(p=>p.toLowerCase()===n.toLowerCase());me=same||n[0].toUpperCase()+n.slice(1);mem.set('me',me);store.join(me).catch(()=>{});start()};
+const enter=n=>{n=n.trim().replace(/\s+/g,' ').replace(/[.,<>👎]/gu,'').trim().slice(0,21);if(!n)return;const same=D.people.find(p=>p.toLowerCase()===n.toLowerCase());me=same||n[0].toUpperCase()+n.slice(1);mem.set('me',me);store.join(me).catch(()=>{});start()};
 $('f2').onsubmit=e=>{e.preventDefault();enter($('nm').value)};$('names').onclick=e=>{const b=e.target.closest('button');if(b)enter(b.textContent)};$('recode').onclick=()=>login(1);
 function pull(){D=store.get();if(!D.people.includes(me)&&me)D.people=[...D.people,me];D.people.sort()}
 function start(){pull();stop=D.stops.some(s=>s.id===mem.get('stop'))?mem.get('stop'):D.stops[0]?.id;live=true;if(!store.demo&&code)try{history.replaceState(null,'',location.pathname+'?code='+encodeURIComponent(code))}catch{}$('login').hidden=true;$('app').hidden=false;render()}
