@@ -282,7 +282,7 @@ function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'
  const pinTo=(p,sure)=>{if(sure||pinBy){pin={lat:p.lat,lng:p.lng,approx:!!p.approx};pinBy=true;if(p.leg&&(sure||legBy))$('lg').value=p.leg;pt()}};
  const look=now=>{clearTimeout(lt);const el=$(box),m=$('lm');if(!el||!m)return;const t=full(el.value),o=readLink(t);if(!t){asked='';m.textContent='';return}if(o.url===asked)return;
   if(!o.url){m.textContent='That doesn’t look like a link.';return}
-  for(const i in auto){if(v(i)===auto[i])$(i).value='';delete auto[i]}if(pinBy)pin=null;pt();asked=o.url;
+  for(const i in auto){if(v(i)===auto[i])$(i).value='';delete auto[i]}if(pinBy)pin=null;pt();asked=o.url;if($('am'))$('am').textContent='';
   if(isMap(o.url)){if(o.name&&k==='do')$('n').value=auto.n=o.name;else set('n',o.name);if(k==='do'&&o.place)$('pl').value=auto.pl=o.place;else set('pl',o.place);if(o.lat)pinTo({lat:o.lat,lng:o.lng,leg:near(o.lat,o.lng)},true);
    m.textContent=o.name&&o.lat?'Got the name and the pin.':o.name?'Got the name.':store.link?'Looking it up…':'Got the link. Type the name below.';if(!store.link||o.name&&o.lat)return}
   else{if(k==='do'&&!id&&isStay(o.url)){const y={...x,kind:'stay',link:o.url,leg:v('lg'),name:v('n'),notes:v('nt'),place:v('pl'),look:true};delete y.lat;delete y.lng;form(null,null,y);return}
