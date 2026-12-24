@@ -239,6 +239,32 @@ const slug=u=>{const m=u.match(/booking\.com\/hotel\/[a-z]{2}\/([a-z0-9-]+)/i)||
 const nights=u=>{const g=r=>(u.match(new RegExp('[?&]('+r+')=(\\d{4}-\\d{2}-\\d{2})','i'))||[])[2],a=g('check_?in|chkin|startDate|d1'),b=g('check_?out|chkout|endDate|d2');if(!a||!b||b<=a)return'';const n=daysOf({from:a,to:b}).slice(0,-1).slice(0,40);if(n.length<2)return'';
  const c=D.stops.map(s=>[n.filter(d=>d>=s.from&&d<=s.to).length,s.id]).sort((x,y)=>y[0]-x[0])[0];return c&&c[0]*2>n.length?c[1]:''};
 const near=(a,g)=>D.stops.map(s=>[Math.hypot(s.lat-a,s.lng-g),s.id]).sort((a,b)=>a[0]-b[0])[0][1];
+/* ---------- notes from the web ----------
+   What a spot is, its food, hours and entry price, from its own website, Wikipedia and OpenStreetMap.
+   A page only counts if its name matches and it is in the right part of Japan. No match is better than a wrong one. */
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^the /,''),
+ km=(a,b)=>Math.hypot((a.lat-b.lat)*111,(a.lng-b.lng)*91);
+const getJ=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+const tidyNote=(t,n=260)=>{t=String(t||'');for(let i=0,o;i<6&&o!==t;i++){o=t;t=t.replace(/\[[^\[\]]*[^\x00-\x7f][^\[\]]*\]/g,'').replace(/\(([^()]*)\)/g,(m,a)=>/[^\x00-\u024f\u2010-\u201f]|japanese|pronounc|\blit\b|^[\s,;or]*$/i.test(a)?'':m.replace('(','\u0001').replace(')','\u0002'))}
+ t=t.replace(/\([^)]*$/,'').replace(/\u0001/g,'(').replace(/\u0002/g,')').replace(/\s+/g,' ').replace(/ ([,.;])/g,'$1').trim();if(t.length<=n)return t;const c=t.slice(0,n),e=c.lastIndexOf('. ');return e>60?c.slice(0,e+1):c.replace(/\s+\S*$/,'').replace(/[,;:]$/,'')+'…'};
+const DAYS={Mo:'Mon',Tu:'Tue',We:'Wed',Th:'Thu',Fr:'Fri',Sa:'Sat',Su:'Sun',PH:'holidays'};
+function osmFacts(g){const o=[];if(g.cuisine)o.push('Food: '+g.cuisine.split(';').slice(0,3).map(c=>c.trim().replace(/_/g,' ')).join(', ')+'.');
+ const h=g.opening_hours||'';if(h&&h.length<70)o.push('Hours: '+(h==='24/7'?'always open':h.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,d=>DAYS[d]).replace(/\boff\b/g,'closed').replace(/\s*;\s*/g,', '))+'.');
+ if(g.charge&&g.charge.length<60)o.push('Entry: '+g.charge+'.');else if(g.fee==='no')o.push('Free entry.');return o.join(' ')}
+async function about(q){const s=D.stops.find(y=>y.id===q.leg)||S(),nm=nrm(q.name),at=q.pin||{lat:s.lat,lng:s.lng},far=q.pin?q.pin.approx?6:2:130;let off=0;
+ const extra=new Set((nrm(q.place)+' '+nrm(s.name)+' japan tokyo kyoto osaka hakone okinawa naha the and in').split(' '));
+ /* the same name, give or take the town */
+ const same=t=>{t=nrm(t);if(!t||!nm)return false;if(t===nm)return true;const[a,b]=t.length>nm.length?[t,nm]:[nm,t];return b.length>4&&!b.split(' ').every(w=>extra.has(w))&&(' '+a+' ').includes(' '+b+' ')&&(' '+a+' ').replace(' '+b+' ',' ').trim().split(' ').every(w=>extra.has(w))};
+ const page=u=>store.link&&/^https:\/\//.test(u||'')?store.link(u,s.id).then(p=>p&&!p.blocked&&p.notes||'').catch(()=>{off++;return''}):'';
+ const wiki=getJ('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=5&prop=extracts%7Ccoordinates&exintro=1&explaintext=1&exsentences=2&exlimit=5&colimit=5&gsrsearch='+encodeURIComponent(q.name)).then(r=>{
+  const hit=(r.query?.pages||[]).sort((a,b)=>a.index-b.index).find(p=>{const e=p.extract||'',head=nrm(tidyNote(e.split(/ (?:is|are|was|were) /)[0],400)),c=p.coordinates?.[0];
+   if(!same(p.title.replace(/ \(.*\)$/,''))&&!(nm.length>6&&head.split(/ or | also known as /).some(h=>nrm(h)===nm)))return false;
+   return c?km(at,{lat:c.lat,lng:c.lon})<Math.max(far,3):/japan|tokyo|kyoto|osaka|okinawa|hakone/i.test(e)});return hit?tidyNote(hit.extract):''}).catch(()=>{off++;return''});
+ const osm=getJ('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=jp&extratags=1&namedetails=1&limit=6&accept-language=en&viewbox='+[at.lng-.6,at.lat+.6,at.lng+.6,at.lat-.6].map(n=>n.toFixed(3))+'&bounded=1&q='+encodeURIComponent(q.name)).then(r=>
+  r.find(p=>/^(amenity|tourism|shop|historic|leisure|building|man_made|craft)$/.test(p.category)&&km(at,{lat:+p.lat,lng:+p.lon})<far&&Object.values(p.namedetails||{}).concat(p.name).some(same))?.extratags||{}).catch(()=>({}));
+ const[site,w,g]=await Promise.all([page(q.site),wiki,osm]);let own=site;if(!own&&!w&&!q.site)own=await page((g.website||g['contact:website']||'').replace(/^http:/,'https:'));
+ const f=osmFacts(g),from=[];if(own)from.push('its website');else if(w)from.push('Wikipedia');if(f)from.push('OpenStreetMap');
+ return{text:[own||w,f].filter(Boolean).join(' '),from,off}}
 function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'',link:'',place:'',cat:'',notes:'',...def}),k=x.kind;sheet=null;let pin=x.lat?{lat:x.lat,lng:x.lng,approx:!!x.approx}:null;const ml=isMap(x.link);
  open(id?'Edit':{do:'Add a spot',stay:'Add a place to stay',todo:'Add a to-do'}[k],`<form id="fm" style="display:grid;gap:14px">
  ${k==='do'?`<label>Paste a link<input id="ln" inputmode="url" autocomplete="off" placeholder="Google Maps or any website" value="${esc(ml?x.link:'')}"></label><p id="lm" class="sm mute" role="status">The name, address and pin fill in for you.</p>`:''}
@@ -246,7 +272,7 @@ function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'
  <label>Name<input id="n" required maxlength="120" autocomplete="off" value="${esc(x.name)}"></label>
  ${k==='do'&&!id?`<div><b class="sm">What is it?</b><div class="seg" id="ty" role="group" aria-label="What is it?" style="margin-top:4px"><button type="button" data-y="Excursion">Thing to do</button><button type="button" data-y="Dining">Food</button></div></div>`:''}
  ${k!=='todo'?`<label>Stop<select id="lg">${opts(D.stops.map(s=>[s.id,s.name]),x.leg)}</select></label>`:''}
- ${k!=='todo'?`<label>${k==='stay'?'Price and details':'Notes and cost'}<textarea id="nt" rows="2" maxlength="1000">${esc(x.notes)}</textarea></label><label>Address or area<input id="pl" autocomplete="off" value="${esc(x.place)}"></label>${k==='do'?`<label>Website<input id="ws" inputmode="url" autocomplete="off" value="${esc(ml?'':x.link)}"></label>`:''}<div class="row"><span class="sm" id="pm"></span><button type="button" id="pb"></button></div>`:''}
+ ${k!=='todo'?`<label>${k==='stay'?'Price and details':'Notes and cost'}<textarea id="nt" rows="2" maxlength="1000">${esc(x.notes)}</textarea></label>${k==='do'?`<div class="row"><button type="button" id="af">Autofill notes</button><span id="am" class="sm mute" role="status" style="flex:1 1 180px"></span></div>`:''}<label>Address or area<input id="pl" autocomplete="off" value="${esc(x.place)}"></label>${k==='do'?`<label>Website<input id="ws" inputmode="url" autocomplete="off" value="${esc(ml?'':x.link)}"></label>`:''}<div class="row"><span class="sm" id="pm"></span><button type="button" id="pb"></button></div>`:''}
  <button class="go">${id?'Save':'Add it'}</button>${id&&k==='todo'?'<button type="button" class="quiet" id="td">Delete</button>':''}</form>`);
  let ty=isFood(x)||!x.cat&&sort==='food'?'Dining':'Excursion';if($('ty')){const tp=()=>{for(const b of $('ty').children)b.setAttribute('aria-pressed',b.dataset.y===ty)};$('ty').onclick=e=>{const b=e.target.closest('button');if(b){ty=b.dataset.y;tp()}};tp()}
  const v=i=>$(i)?$(i).value.trim():'',pt=()=>{if($('pm')){$('pm').textContent=pin?pin.approx?'Pinned, roughly':'Pinned on the map':'No pin yet';$('pb').textContent=pin?'Move pin':'Set pin on map'}};pt();
@@ -267,6 +293,13 @@ function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'
    const all=got.length?'Got the '+list(got)+'.':'',site=siteOf(u);
    m.textContent=isMap(u)?all||'Couldn’t read that link. Type the name below.':p.blocked?site+' wouldn’t share its page. '+(all?all+' Fill in the rest below.':'Type the name below.'):all?all+(k==='stay'?' Add the price below.':' Check it below.'):'Couldn’t read that page. Type the name below.'})
   .catch(()=>{if(here()){const n=set('n',slug(u));asked='';m.textContent='Couldn’t look that up right now. '+(n?'Got the name from the link.':'Type the name below.')}})};
+ /* Autofill adds to a note typed by hand, and replaces what it filled in last time. */
+ if($('af'))$('af').onclick=async()=>{const b=$('af'),m=$('am'),n=v('n');if(!n){m.textContent='Add a link or a name first.';$('n').focus();return}
+  b.disabled=true;m.textContent='Looking up '+n+'…';const w=v('ws'),site=w?full(w).replace(/^http:/,'https:'):'',r=await about({name:n,place:v('pl'),leg:v('lg'),pin,site:isMap(site)?'':site}).catch(()=>({}));if($('af')!==b)return;b.disabled=false;
+  if(!r.text){m.textContent=r.off?'Couldn’t look that up right now. Try again.':'Couldn’t find anything on this one. '+(site?'Type a note above.':'Add its website below and tap again.');return}
+  const cur=v('nt');if(cur.includes(r.text)){m.textContent='The note already has what I found.';return}
+  if(!cur||cur===auto.nt){$('nt').value=r.text.slice(0,1000);auto.nt=v('nt')}else $('nt').value=(cur+'\n'+r.text).slice(0,1000);
+  $('nt').style.height=Math.min(260,$('nt').scrollHeight+4)+'px';m.textContent='From '+list(r.from)+'. Check it before you save.'};
  if($(box)){let len=$(box).value.length;$(box).oninput=e=>{const n=$(box).value.length,big=n-len>5;len=n;look(big||/Paste|Drop/.test(e.inputType||''))};if(x.look)look(true)}
  const read=()=>{let l=k==='stay'?v('lk'):v('ws');if(l&&!/^https?:/.test(l))l='https://'+l;l=l.replace(/^http:/,'https:');if(!l&&$('ln')&&v('ln'))l=readLink(full($('ln').value)).url;const o={name:v('n')};if(k!=='todo')Object.assign(o,{leg:v('lg'),notes:v('nt'),place:v('pl'),link:l});if($('ty'))o.cat=ty;if(pin)Object.assign(o,pin);return o};
  const save=()=>{const o=read();if(!o.name){$('n').focus();return Promise.resolve(null)}dlg.close();if(id){const p={};for(const i in o)if(o[i]!==(get(id)[i]??''))p[i]=o[i];return(Object.keys(p).length?put(id,p):Promise.resolve()).then(()=>id)}
