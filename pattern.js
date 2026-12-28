@@ -130,7 +130,7 @@ const CSS = `
 #pm .pals{display:flex;gap:4px;overflow-x:auto;margin:0 -4px;padding:3px 4px 4px;scrollbar-width:none}#pm .pals button{flex:none;width:52px;height:46px;padding:4px;border-radius:14px}#pm .pals span{display:flex;height:100%;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px #8886}#pm .pals i{flex:1}#pm .pals i:first-child{flex:2}#pm .pals [aria-pressed=true]{box-shadow:0 0 0 3px #f2849f}
 .cus{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:center;font-weight:700;font-size:15px;min-height:50px}#egg input[type=color]{appearance:none;-webkit-appearance:none;width:100%;min-height:38px;height:38px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;overflow:hidden;box-shadow:0 0 0 1px #8888}#egg input[type=color]::-webkit-color-swatch-wrapper{padding:0}#egg input[type=color]::-webkit-color-swatch{border:0}#egg input[type=color]::-moz-color-swatch{border:0}
 #pm .md{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:16px;padding:3px}#pm .md button{min-height:42px;border-radius:13px}#pm .md [aria-pressed=true]{background:light-dark(#fff,#4a5a96)}
-#pm .dock{display:grid;grid-template-columns:1fr 1fr repeat(3,46px);gap:6px}#pm .dock button{min-height:50px;background:var(--soft);display:grid;place-items:center;padding:4px;white-space:nowrap}#pm .dock .a{background:var(--pink);color:var(--deep)}#pm .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#pm .dock{display:grid;grid-template-columns:1fr 1fr repeat(2,50px);gap:6px}#pm .dock button{min-height:50px;background:var(--soft);display:grid;place-items:center;padding:4px;white-space:nowrap}#pm .dock .a{background:var(--pink);color:var(--deep)}#pm .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #pm .keys{display:none;font-size:14px;color:var(--mute);text-align:center;margin:0 0 2px}#pm kbd{font:inherit;font-weight:700;color:var(--ink)}
 @media(hover:hover) and (min-width:700px){#pm{left:20px;bottom:20px;width:430px}#pm .keys{display:block}}
 /* while a slider moves, the panel clears so you can watch the pattern */
@@ -186,7 +186,7 @@ function build(dlg) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   dlg.innerHTML = `<canvas tabindex="-1" aria-label="Pattern. Tap a piece to turn it, drag to move, pinch to resize."></canvas><p id="ph" role="status"></p>
 <div id="pm"><div class="tabs" role="tablist" aria-label="Controls">${['Shape', 'Lines', 'Color', 'Motion'].map((t, i) => `<button role="tab" data-tab="${i}">${t}</button>`).join('')}</div><div id="pp"></div>
-<div class="dock"><button class="a" data-do="shuffle">Shuffle</button><button data-do="surprise">Surprise me</button><button data-do="save" aria-label="Save as a picture">${svg('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>')}</button><button data-do="hide" aria-label="Hide the controls">${svg('<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 13 13 0 0 1-2.5 3.7M6.5 7.7A13 13 0 0 0 3 12a9.5 9.5 0 0 0 13 5.3M10 10a3 3 0 0 0 4 4"/>')}</button><button data-do="exit" aria-label="Back to the trip">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button></div>
+<div class="dock"><button class="a" data-do="shuffle">Shuffle</button><button data-do="surprise">Surprise me</button><button data-do="hide" aria-label="Hide the controls">${svg('<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 13 13 0 0 1-2.5 3.7M6.5 7.7A13 13 0 0 0 3 12a9.5 9.5 0 0 0 13 5.3M10 10a3 3 0 0 0 4 4"/>')}</button><button data-do="exit" aria-label="Back to the trip">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button></div>
 <p class="keys"><kbd>Space</kbd> shuffles, <kbd>H</kbd> hides this, <kbd>Esc</kbd> goes back</p></div>`;
   const $ = (q) => dlg.querySelector(q), cv = $('canvas'), pm = $('#pm'), pp = $('#pp');
   const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -280,14 +280,8 @@ function build(dlg) {
   const mouse = matchMedia('(hover:hover)');
   const hide = (h) => { dlg.classList.toggle('hid', h); if (h) { cv.focus(); hint(mouse.matches ? 'Press H or Esc to bring the controls back' : 'Press and hold to bring the controls back'); } else $('#ph').classList.remove('on'); };
   const hidden = () => dlg.classList.contains('hid');
-  async function save() {
-    const long = Math.max(W, H), k = clamp(3840 / long, dpr, 4); draw(k, 4); const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); wake(); if (!blob) return hint('That didn’t save. Try again.');
-    const file = new File([blob], 'pattern.png', { type: 'image/png' });
-    if (!mouse.matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { } return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pattern.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hint('Saved as pattern.png');
-  }
   const shut = () => dlg.close();
-  const acts = { shuffle: () => shuffle(), surprise, save, hide: () => hide(true), exit: shut };
+  const acts = { shuffle: () => shuffle(), surprise, hide: () => hide(true), exit: shut };
 
   /* ---------- the controls ---------- */
   const pct = (v) => Math.round(v * 100) + '%';
@@ -349,7 +343,7 @@ function build(dlg) {
     if (space(e)) { e.preventDefault(); if (!e.repeat) shuffle(); return; }
     if (e.key === 'Escape') { e.preventDefault(); return hidden() ? hide(false) : shut(); }
     if (e.target.type === 'color') return; const k = e.key.toLowerCase();
-    if (k === 'h') hide(!hidden()); else if (k === 'r') surprise(); else if (k === 's') save(); else if (k === 'c') { const i = PALETTES.findIndex((p) => p.slice(1).join() === S.c.join()); S.c = PALETTES[(i + 1) % PALETTES.length].slice(1); view(); keep(); wake(); } else if (k >= '1' && k <= '4') { if (+k - 1 !== S.shape) { swap(+k - 1); view(); keep(); wake(); } } else return;
+    if (k === 'h') hide(!hidden()); else if (k === 'r') surprise(); else if (k === 'c') { const i = PALETTES.findIndex((p) => p.slice(1).join() === S.c.join()); S.c = PALETTES[(i + 1) % PALETTES.length].slice(1); view(); keep(); wake(); } else if (k >= '1' && k <= '4') { if (+k - 1 !== S.shape) { swap(+k - 1); view(); keep(); wake(); } } else return;
     e.preventDefault();
   });
   dlg.addEventListener('keyup', (e) => { if (space(e)) e.preventDefault(); });   // so Space never also presses the focused button
