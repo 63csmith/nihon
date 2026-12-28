@@ -1,11 +1,16 @@
 // Keeps the app opening without a connection. Bump VERSION when any file here changes.
-const VERSION = 'trip-v13';
+const VERSION = 'trip-v14';
 const FONTS = 'trip-fonts';
 const SHELL = ['./', './index.html', './config.js', './map-zoom.js', './geo.json', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
+let hadOld = false;
+self.addEventListener('install', (e) => e.waitUntil(caches.keys().then((ks) => { hadOld = ks.some((k) => k.startsWith('trip-v') && k !== VERSION); }).then(() => caches.open(VERSION)).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Other apps can share this web address, so only this app's own old copies are removed.
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('trip-') && k !== VERSION && k !== FONTS).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('trip-') && k !== VERSION && k !== FONTS).map((k) => caches.delete(k)))).then(async () => {
+  await self.clients.claim();
+  // A page left open from an earlier version reloads itself once, so nobody keeps using old code.
+  if (hadOld) for (const c of await self.clients.matchAll({ type: 'window' })) if (c.navigate) c.navigate(c.url).catch(() => {});
+})));
 
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
