@@ -133,6 +133,7 @@ const CSS = `
 .cus{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:center;font-weight:700;font-size:15px;min-height:50px}#egg input[type=color]{appearance:none;-webkit-appearance:none;width:100%;min-height:38px;height:38px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;overflow:hidden;box-shadow:0 0 0 1px #8888}#egg input[type=color]::-webkit-color-swatch-wrapper{padding:0}#egg input[type=color]::-webkit-color-swatch{border:0}#egg input[type=color]::-moz-color-swatch{border:0}
 #pm .md{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:16px;padding:3px}#pm .md button{min-height:42px;border-radius:13px}#pm .md [aria-pressed=true]{background:light-dark(#fff,#4a5a96)}
 #pm .dock{display:grid;grid-template-columns:1fr 1fr repeat(3,46px);gap:6px}#pm .dock button{min-height:50px;background:var(--soft);display:grid;place-items:center;padding:4px;white-space:nowrap}#pm .dock .a{background:var(--pink);color:var(--deep)}#pm .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#pm .bgs{display:flex;gap:6px}#pm .bgs button{flex:1;min-height:46px;padding:4px 8px;background:var(--soft);white-space:nowrap}
 #pm .keys{display:none;font-size:14px;color:var(--mute);text-align:center;margin:0 0 2px}#pm kbd{font:inherit;font-weight:700;color:var(--ink)}
 @media(hover:hover) and (min-width:700px){#pm{left:20px;bottom:20px;width:430px}#pm .keys{display:block}}
 /* while a slider moves, the panel clears so you can watch the pattern */
@@ -159,7 +160,9 @@ function pluck(i, late = 0, loud = .5) {
 }
 
 let app;
-export function start(dlg) {
+let host;   // the trip page: where a background is kept, and its pop-up message
+export function start(dlg, page) {
+  host = page;
   if (!app) { try { app = build(dlg); } catch (e) { console.warn('Pattern machine: using the simple version.', e); app = simple(dlg); } }
   app.open();
 }
@@ -189,6 +192,7 @@ function build(dlg) {
   dlg.innerHTML = `<div id="fs"><canvas tabindex="-1" aria-label="Pattern. Tap a piece to turn it, drag to move, pinch to resize."></canvas><p id="ph" role="status"></p>
 <div id="pm"><div class="tabs" role="tablist" aria-label="Controls">${['Shape', 'Lines', 'Color', 'Motion'].map((t, i) => `<button role="tab" data-tab="${i}">${t}</button>`).join('')}</div><div id="pp"></div>
 <div class="dock"><button class="a" data-do="shuffle">Shuffle</button><button data-do="surprise">Surprise me</button><button data-do="full" aria-label="Full screen"></button><button data-do="hide" aria-label="Hide the controls">${svg('<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 13 13 0 0 1-2.5 3.7M6.5 7.7A13 13 0 0 0 3 12a9.5 9.5 0 0 0 13 5.3M10 10a3 3 0 0 0 4 4"/>')}</button><button data-do="exit" aria-label="Back to the trip">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button></div>
+<div class="bgs"><button data-do="save">Save as background</button><button data-do="waves">Back to the waves</button></div>
 <p class="keys"><kbd>Space</kbd> shuffles, <kbd>F</kbd> full screen, <kbd>H</kbd> hides this, <kbd>Esc</kbd> goes back</p></div></div>`;
   const $ = (q) => dlg.querySelector(q), cv = $('canvas'), pm = $('#pm'), pp = $('#pp');
   const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -299,7 +303,22 @@ function build(dlg) {
   const hide = (h) => { dlg.classList.toggle('hid', h); if (h) { cv.focus(); hint(mouse.matches ? 'Press H or Esc to bring the controls back' : 'Press and hold to bring the controls back'); } else $('#ph').classList.remove('on'); };
   const hidden = () => dlg.classList.contains('hid');
   const shut = () => dlg.close();
-  const acts = { shuffle: () => shuffle(), surprise, full: toggleFull, hide: () => hide(true), exit: shut };
+  /* Save what is on screen as the trip's background: one still picture, darkened just enough for white text to read on it. */
+  function save() {
+    draw(Math.min(dpr, Math.sqrt(2e6 / (W * H))), 4);
+    const w = cv.width, h = cv.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; x.drawImage(cv, 0, 0); wake();
+    const lum = (p) => p.reduce((s, v, i) => s + (v <= 10 ? v / 3295 : ((v / 255 + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][i], 0), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const t = document.createElement('canvas'), y = t.getContext('2d'); t.width = t.height = 96; y.imageSmoothingEnabled = false; y.drawImage(c, 0, 0, 96, 96);
+    const d = y.getImageData(0, 0, 96, 96).data, px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]); px.sort((a, b) => lum(a) - lum(b));
+    let dark = px[Math.floor(px.length * .03)]; while (lum(dark) > .03) dark = dark.map((v) => v * .9);
+    const top = px[Math.floor(px.length * .98)]; let a = 0; while (a < .9 && lum(mix(top, dark, a)) > .18) a += .02;   // .18 is where white text reaches 4.5 to 1
+    const rgb = dark.map(Math.round), hex = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+    x.fillStyle = `rgba(${rgb},${a})`; x.fillRect(0, 0, w, h);
+    if (!host.art.set({ i: c.toDataURL('image/jpeg', .82), c: hex })) return hint('There’s no room on this device to save it');
+    shut(); host.toast('Saved as your background');
+  }
+  const waves = () => { host.art.set(null); shut(); host.toast('The waves are back'); };
+  const acts = { shuffle: () => shuffle(), surprise, save, waves, full: toggleFull, hide: () => hide(true), exit: shut };
 
   /* ---------- the controls ---------- */
   const pct = (v) => Math.round(v * 100) + '%';
@@ -371,5 +390,5 @@ function build(dlg) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (full) keepAwake(true); wake(); });
 
   setup(); fullChanged();
-  return { open() { size(); shown = true; dlg.classList.remove('hid'); dlg.showModal(); view(); cv.focus({ preventScroll: true }); setLevel(4); now.size = base() * (calm.matches ? 1 : 1.35); now.w = calm.matches ? S.w : .08; wake(); } };
+  return { open() { $('[data-do=waves]').hidden = !host.art.get(); size(); shown = true; dlg.classList.remove('hid'); dlg.showModal(); view(); cv.focus({ preventScroll: true }); setLevel(4); now.size = base() * (calm.matches ? 1 : 1.35); now.w = calm.matches ? S.w : .08; wake(); } };
 }
