@@ -7,7 +7,7 @@ void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position
 
 const FRAG = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform vec2 uRes,uPan,uLight,uWipeAt;
+uniform vec2 uJit,uRes,uPan,uLight,uWipeAt;
 uniform float uDpr,uScale,uTurn,uT,uN,uW,uSwell,uBend,uDepth,uMir,uWipe,uSeed,uSeed0,uRings,uDrift;
 uniform int uShape,uShape0,uAA,uPick;
 uniform vec4 uRip[6];
@@ -63,6 +63,8 @@ vec3 shade(F f,vec2 p,int s,float px){
   float sw=uSwell*.2*sin(dot(p,vec2(.92,.62))-uT*1.5)+uSwell*.07*sin(dot(p,vec2(-.7,1.3))+uT*.9);
   float hw=clamp(.5-uW*.5+sw*.9,.03,.47),u=f.d*uN*.5+f.ph,x=fract(u),q=abs(fract(x+.25)-.5),aa=max(uN*.5*f.g*px*.75,1e-4);
   float li=mix(smoothstep(-aa,aa,q-hw),1.-2.*hw,smoothstep(.22,.55,aa));
+  // where a piece ends exactly on a stripe's edge, drop the hairline that would be left there (and the dot in the middle of a circle)
+  if(s<3&&abs(fract(f.ph+.5)-.5)<.02){float v=f.d*uN*.5,e=s<2?min(v,uN*.5-v):v;if(e<.25){float h=.5-uW*.5;li=mix(smoothstep(-aa,aa,q-h),1.-2.*h,smoothstep(.22,.55,aa))*smoothstep(.05,.09,.25-h);}}
   float b=floor(u-.25);if(s==0){float m=floor(uN*.5);b=min(b,m-1.-b);}
   vec3 one=uPal[1],ring=uPal[1+int(mod(b,4.))];
   float c=2.+2.*sin(p.x*.33+1.2*sin(p.y*.29+uT*.23)+uT*.31),ci=clamp(floor(c),0.,3.);
@@ -88,7 +90,7 @@ vec3 sampleAt(vec2 at,out vec2 id){
   return shade(f,p,s,px);
 }
 void main(){
-  vec2 at=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y),id;
+  vec2 at=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)+uJit,id;
   if(uPick==1){sampleAt(at,id);id=mod(id,64.);o=vec4(id/255.,0,1);return;}
   vec3 c=vec3(0);
   if(uAA>=4){c+=sampleAt(at+vec2(-.125,-.375),id)+sampleAt(at+vec2(.375,-.125),id)+sampleAt(at+vec2(.125,.375),id)+sampleAt(at+vec2(-.375,.125),id);c*=.25;}
@@ -229,12 +231,12 @@ function build(dlg) {
   // picture quality, worst to best: [share of the screen's pixels, samples per pixel]
   const LEVELS = [[.4, 1], [.55, 1], [.75, 1], [1, 1], [1, 2], [1, 4]], setLevel = (n) => { level = clamp(n, 0, 5); [q, aa] = LEVELS[level]; slow = quick = 0; };
 
-  function draw(k, samples, tapAt) {   // k = pixels per screen point
+  function draw(k, samples, tapAt, jit = [0, 0]) {   // k = pixels per screen point
     const w = Math.round(W * k), h = Math.round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h);
     if (gridDirty) { upload(grids[S.shape], 0); gridDirty = false; } if (oldDirty) { upload(oldGrid, 1); oldDirty = false; }
     const f = (n, v) => gl.uniform1f(U[n], v);
-    gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uPan, pan.x, pan.y); f('uDpr', k); f('uScale', now.size * k); f('uTurn', now.turn); f('uT', T); f('uN', now.n); f('uW', now.w); f('uSwell', now.swell); f('uBend', now.bend); f('uDepth', now.depth); f('uMir', S.mir ? S.mir : 0); f('uRings', now.rings); f('uDrift', now.drift);
+    gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uJit, ...jit); gl.uniform2f(U.uPan, pan.x, pan.y); f('uDpr', k); f('uScale', now.size * k); f('uTurn', now.turn); f('uT', T); f('uN', now.n); f('uW', now.w); f('uSwell', now.swell); f('uBend', now.bend); f('uDepth', now.depth); f('uMir', S.mir ? S.mir : 0); f('uRings', now.rings); f('uDrift', now.drift);
     f('uSeed', seed); f('uSeed0', seed0); f('uWipe', wipe ? wipe.r * k : 1e6); gl.uniform2f(U.uWipeAt, wipe ? wipe.x * k : 0, wipe ? wipe.y * k : 0);
     gl.uniform1i(U.uShape, S.shape); gl.uniform1i(U.uShape0, shape0); gl.uniform1i(U.uAA, samples); gl.uniform1i(U.uPick, tapAt ? 1 : 0);
     const l = toField(light.x, light.y); gl.uniform2f(U.uLight, l[0], l[1]);
@@ -303,18 +305,16 @@ function build(dlg) {
   const hide = (h) => { dlg.classList.toggle('hid', h); if (h) { cv.focus(); hint(mouse.matches ? 'Press H or Esc to bring the controls back' : 'Press and hold to bring the controls back'); } else $('#ph').classList.remove('on'); };
   const hidden = () => dlg.classList.contains('hid');
   const shut = () => dlg.close();
-  /* Save what is on screen as the trip's background: one still picture, darkened just enough for white text to read on it. */
+  /* Save what is on screen as the trip's background: one still picture, in its own colors, at the screen's own sharpness. */
   function save() {
-    draw(Math.min(dpr, Math.sqrt(2e6 / (W * H))), 4);
-    const w = cv.width, h = cv.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; x.drawImage(cv, 0, 0); wake();
-    const lum = (p) => p.reduce((s, v, i) => s + (v <= 10 ? v / 3295 : ((v / 255 + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][i], 0), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-    const t = document.createElement('canvas'), y = t.getContext('2d'); t.width = t.height = 96; y.imageSmoothingEnabled = false; y.drawImage(c, 0, 0, 96, 96);
-    const d = y.getImageData(0, 0, 96, 96).data, px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]); px.sort((a, b) => lum(a) - lum(b));
-    let dark = px[Math.floor(px.length * .03)]; while (lum(dark) > .03) dark = dark.map((v) => v * .9);
-    const top = px[Math.floor(px.length * .98)]; let a = 0; while (a < .9 && lum(mix(top, dark, a)) > .18) a += .02;   // .18 is where white text reaches 4.5 to 1
-    const rgb = dark.map(Math.round), hex = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
-    x.fillStyle = `rgba(${rgb},${a})`; x.fillRect(0, 0, w, h);
-    if (!host.art.set({ i: c.toDataURL('image/jpeg', .82), c: hex })) return hint('There’s no room on this device to save it');
+    const c = document.createElement('canvas'), x = c.getContext('2d'), real = devicePixelRatio || 1;
+    const shoot = (max) => {   // four passes, each a fraction of a pixel apart, averaged: 16 samples a pixel, so edges come out smooth
+      const k = Math.min(real, Math.sqrt(max / (W * H)));
+      [[-.0625, -.0625], [.0625, .0625], [.0625, -.0625], [-.0625, .0625]].forEach((j, i) => { draw(k, 4, null, j.map((v) => v * 2)); if (!i) { c.width = cv.width; c.height = cv.height; } x.globalAlpha = 1 / (i + 1); x.drawImage(cv, 0, 0); });
+    };
+    let ok = false;
+    for (const [max, qs] of [[4.2e6, [.92, .82]], [1.6e6, [.8, .6]]]) { shoot(max); for (const q of qs) if (!ok) ok = host.art.set({ i: c.toDataURL('image/jpeg', q), c: S.c[0], w: W, h: H }); if (ok) break; }
+    wake(); if (!ok) return hint('There’s no room on this device to save it');
     shut(); host.toast('Saved as your background');
   }
   const waves = () => { host.art.set(null); shut(); host.toast('The waves are back'); };
