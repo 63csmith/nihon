@@ -152,9 +152,13 @@ const live2={base:null,v:'',ops:[],sending:0,code:'',cb:null,wait:0,timer:0,stat
  get(){const b=this.base||{title:'Family trip',stops:[],people:[],items:[]},it=new Map(b.items.map(x=>[x.id,{...x,who:{...x.who}}])),people=[...b.people];
   for(const x of this.ops){const y=it.get(x.id);if(x.t==='add'){if(!y)it.set(x.id,{...x.d,id:x.id,gone:false,who:{...x.d.who}})}else if(x.t==='join'){if(!people.includes(x.n))people.push(x.n)}
    else if(y){if(x.t==='who')y.who[x.n]=x.on;else if(x.t==='done')y.done=x.on;else if(x.t==='del')it.delete(x.id);else if(x.t==='edit')Object.assign(y,x.p)}}
-  return{title:b.title,stops:b.stops,people:people.filter(n=>!isNo(n)),items:[...it.values()]}},
+  /* "Old name=Name" in the list of people means the two are one person. */
+  this.same=new Map(people.filter(n=>n.includes('=')).map(n=>n.split('=').map(t=>t.trim())).filter(a=>a[0]&&a[1]).map(([a,n])=>[a.toLowerCase(),n]));
+  const items=[...it.values()];if(this.same.size)for(const x of items){const w={};for(const n in x.who)if(x.who[n])w[this.canon(n)]=true;x.who=w}
+  return{title:b.title,stops:b.stops,people:[...new Set(people.filter(n=>!isNo(n)&&!n.includes('=')).map(n=>this.canon(n)))],items}},
+ same:new Map,canon(n){const m=this.same.get(bare(n).toLowerCase());return m?m+(isNo(n)?NO:''):n},
  join(n){return this.base.people.includes(n)?Promise.resolve():this.push({t:'join',n})},
- save(id,p){const{who,done,gone,...e}=p,a=[];if(gone)a.push({t:'del',id});if(Object.keys(e).length)a.push({t:'edit',id,p:e});if(done!==undefined)a.push({t:'done',id,on:!!done});for(const n in who||{})a.push({t:'who',id,n,on:!!who[n]});return this.push(...a)},
+ save(id,p){const{who,done,gone,...e}=p,a=[];if(gone)a.push({t:'del',id});if(Object.keys(e).length)a.push({t:'edit',id,p:e});if(done!==undefined)a.push({t:'done',id,on:!!done});for(const n in who||{}){for(const o in this.base?.items.find(y=>y.id===id)?.who||{})if(o!==n&&this.canon(o)===n)a.push({t:'who',id,n:o,on:false});a.push({t:'who',id,n,on:!!who[n]})}return this.push(...a)},
  add(d,old){const id=old||'app-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{gone,id:_,...x}=d;return this.push({t:'add',id,d:x}).then(()=>{this.cb?.();return id})},
  link(text,leg){return this.call({a:'link',text,leg}).then(o=>o.place)}};
 /* A thumbs down is kept beside the thumbs up in the sheet's Interest column, as the name with a mark after it: "Chris 👎". */
@@ -358,9 +362,9 @@ new MutationObserver(()=>draw()).observe(document.documentElement,{attributeFilt
 const fail=m=>{$('err').hidden=!m;$('err').textContent=m||''};
 function login(step){live=false;$('app').hidden=true;$('login').hidden=false;fail();$('f1').hidden=step!==1;$('f2').hidden=step!==2;if(step===2){D=store.get();$('lt').textContent=D.title;$('names').innerHTML=D.people.map(n=>`<button type="button">${esc(n)}</button>`).join('');$('nm').value=''}else $('lt').textContent='Family trip';$('demo').hidden=!store.demo||step!==1;$('dc').textContent=store.hint||''}
 $('f1').onsubmit=async e=>{e.preventDefault();const c=$('code').value,b=$('f1').querySelector('button');if(!c.trim())return;fail();b.disabled=true;b.textContent='Opening…';try{if(await store.open(c)){code=c.trim().toUpperCase();mem.set('code',code);login(2)}else{fail('That code doesn’t match. Check the message with the link.');$('code').select()}}catch{fail('Couldn’t reach the trip. Check your connection and try again.')}b.disabled=false;b.textContent='Open the trip'};
-const enter=n=>{n=n.trim().replace(/\s+/g,' ').replace(/[.,<>👎]/gu,'').trim().slice(0,21);if(!n)return;const same=D.people.find(p=>p.toLowerCase()===n.toLowerCase());me=same||n[0].toUpperCase()+n.slice(1);mem.set('me',me);store.join(me).catch(()=>{});start()};
+const enter=n=>{n=n.trim().replace(/\s+/g,' ').replace(/[.,<>=👎]/gu,'').trim().slice(0,21);if(!n)return;n=store.canon?.(n)||n;const same=D.people.find(p=>p.toLowerCase()===n.toLowerCase());me=same||n[0].toUpperCase()+n.slice(1);mem.set('me',me);store.join(me).catch(()=>{});start()};
 $('f2').onsubmit=e=>{e.preventDefault();enter($('nm').value)};$('names').onclick=e=>{const b=e.target.closest('button');if(b)enter(b.textContent)};$('recode').onclick=()=>login(1);
-function pull(){D=store.get();if(!D.people.includes(me)&&me)D.people=[...D.people,me];D.people.sort()}
+function pull(){D=store.get();const c=me&&store.canon?.(me);if(c&&c!==me)mem.set('me',me=c);if(!D.people.includes(me)&&me)D.people=[...D.people,me];D.people.sort()}
 function start(){pull();stop=D.stops.some(s=>s.id===mem.get('stop'))?mem.get('stop'):D.stops[0]?.id;live=true;if(!store.demo&&code)try{history.replaceState(null,'',location.pathname+'?code='+encodeURIComponent(code))}catch{}$('login').hidden=true;$('app').hidden=false;render()}
 live2.kick=()=>{mem.set('code',null);if(dlg.open)dlg.close();login(1);fail('The family code has changed. Ask for the new one.')};
 store.cb=()=>{if(!live)return;pull();render();if(dlg.open&&sheet&&!/^(SELECT|INPUT)$/.test(document.activeElement?.tagName))sheet()};
