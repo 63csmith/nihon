@@ -94,7 +94,8 @@ void main(){
   if(uAA>=4){c+=sampleAt(at+vec2(-.125,-.375),id)+sampleAt(at+vec2(.375,-.125),id)+sampleAt(at+vec2(.125,.375),id)+sampleAt(at+vec2(-.375,.125),id);c*=.25;}
   else if(uAA>=2)c=.5*(sampleAt(at+vec2(-.25,-.25),id)+sampleAt(at+vec2(.25,.25),id));
   else c=sampleAt(at,id);
-  o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  o=vec4(c+(h1(gl_FragCoord.xy)+h1(gl_FragCoord.xy+71.)-1.)/255.,1);   // a grain too fine to see, so color fades stay smooth on big screens
 }`;
 
 const SHAPES = ['Ribbons', 'Waves', 'Zen garden', 'Mountains'];
@@ -116,7 +117,8 @@ const CSS = `
 #egg{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#111;overflow:hidden;color:var(--ink)}
 #egg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pm{position:absolute;left:10px;right:10px;bottom:max(10px,calc(env(safe-area-inset-bottom,0px) - 12px));max-width:440px;background:var(--bg);border-radius:24px;padding:10px;display:grid;gap:8px;transition:transform .35s cubic-bezier(.3,1.1,.4,1),background .15s;box-shadow:0 6px 30px #0007}
-#egg.hid #pm{transform:translateY(calc(100% + 40px));visibility:hidden;transition:transform .3s,visibility 0s .3s}#egg.hid canvas{cursor:none}
+#fs{position:absolute;inset:0;background:#111}#egg.nofs .dock{grid-template-columns:1fr 1fr repeat(2,50px)}#egg.nofs [data-do=full]{display:none}
+#egg.hid #pm{transform:translateY(calc(100% + 40px));visibility:hidden;transition:transform .3s,visibility 0s .3s}#egg.hid canvas,#egg.idle canvas{cursor:none}#egg.idle #pm{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 #pm button{min-height:44px;border:0;background:none;border-radius:14px;padding:6px 10px;font-size:15px}
 #pm .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft);border-radius:16px;padding:3px}#pm .tabs button{border-radius:13px;min-height:40px;padding:4px}#pm .tabs [aria-selected=true]{background:light-dark(#fff,#4a5a96)}
 #pp{height:min(190px,34dvh);overflow-y:auto;overscroll-behavior:contain;padding:0 4px}#pp>div{display:grid;gap:1px;align-content:start}#pp>div:has(.pals){gap:9px}#pp .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}#pp .pair button{background:var(--soft)}#pp .pair [aria-pressed=true]{background:var(--pink);color:var(--deep)}
@@ -130,7 +132,7 @@ const CSS = `
 #pm .pals{display:flex;gap:4px;overflow-x:auto;margin:0 -4px;padding:3px 4px 4px;scrollbar-width:none}#pm .pals button{flex:none;width:52px;height:46px;padding:4px;border-radius:14px}#pm .pals span{display:flex;height:100%;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px #8886}#pm .pals i{flex:1}#pm .pals i:first-child{flex:2}#pm .pals [aria-pressed=true]{box-shadow:0 0 0 3px #f2849f}
 .cus{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:center;font-weight:700;font-size:15px;min-height:50px}#egg input[type=color]{appearance:none;-webkit-appearance:none;width:100%;min-height:38px;height:38px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;overflow:hidden;box-shadow:0 0 0 1px #8888}#egg input[type=color]::-webkit-color-swatch-wrapper{padding:0}#egg input[type=color]::-webkit-color-swatch{border:0}#egg input[type=color]::-moz-color-swatch{border:0}
 #pm .md{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:16px;padding:3px}#pm .md button{min-height:42px;border-radius:13px}#pm .md [aria-pressed=true]{background:light-dark(#fff,#4a5a96)}
-#pm .dock{display:grid;grid-template-columns:1fr 1fr repeat(2,50px);gap:6px}#pm .dock button{min-height:50px;background:var(--soft);display:grid;place-items:center;padding:4px;white-space:nowrap}#pm .dock .a{background:var(--pink);color:var(--deep)}#pm .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#pm .dock{display:grid;grid-template-columns:1fr 1fr repeat(3,46px);gap:6px}#pm .dock button{min-height:50px;background:var(--soft);display:grid;place-items:center;padding:4px;white-space:nowrap}#pm .dock .a{background:var(--pink);color:var(--deep)}#pm .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #pm .keys{display:none;font-size:14px;color:var(--mute);text-align:center;margin:0 0 2px}#pm kbd{font:inherit;font-weight:700;color:var(--ink)}
 @media(hover:hover) and (min-width:700px){#pm{left:20px;bottom:20px;width:430px}#pm .keys{display:block}}
 /* while a slider moves, the panel clears so you can watch the pattern */
@@ -184,10 +186,10 @@ const layout = (x, y) => { const a = x >> 1, b = y >> 1, t = [[0, 1], [3, 2]][y 
 
 function build(dlg) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
-  dlg.innerHTML = `<canvas tabindex="-1" aria-label="Pattern. Tap a piece to turn it, drag to move, pinch to resize."></canvas><p id="ph" role="status"></p>
+  dlg.innerHTML = `<div id="fs"><canvas tabindex="-1" aria-label="Pattern. Tap a piece to turn it, drag to move, pinch to resize."></canvas><p id="ph" role="status"></p>
 <div id="pm"><div class="tabs" role="tablist" aria-label="Controls">${['Shape', 'Lines', 'Color', 'Motion'].map((t, i) => `<button role="tab" data-tab="${i}">${t}</button>`).join('')}</div><div id="pp"></div>
-<div class="dock"><button class="a" data-do="shuffle">Shuffle</button><button data-do="surprise">Surprise me</button><button data-do="hide" aria-label="Hide the controls">${svg('<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 13 13 0 0 1-2.5 3.7M6.5 7.7A13 13 0 0 0 3 12a9.5 9.5 0 0 0 13 5.3M10 10a3 3 0 0 0 4 4"/>')}</button><button data-do="exit" aria-label="Back to the trip">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button></div>
-<p class="keys"><kbd>Space</kbd> shuffles, <kbd>H</kbd> hides this, <kbd>Esc</kbd> goes back</p></div>`;
+<div class="dock"><button class="a" data-do="shuffle">Shuffle</button><button data-do="surprise">Surprise me</button><button data-do="full" aria-label="Full screen"></button><button data-do="hide" aria-label="Hide the controls">${svg('<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 13 13 0 0 1-2.5 3.7M6.5 7.7A13 13 0 0 0 3 12a9.5 9.5 0 0 0 13 5.3M10 10a3 3 0 0 0 4 4"/>')}</button><button data-do="exit" aria-label="Back to the trip">${svg('<path d="M5 5l14 14M19 5L5 19"/>')}</button></div>
+<p class="keys"><kbd>Space</kbd> shuffles, <kbd>F</kbd> full screen, <kbd>H</kbd> hides this, <kbd>Esc</kbd> goes back</p></div></div>`;
   const $ = (q) => dlg.querySelector(q), cv = $('canvas'), pm = $('#pm'), pp = $('#pp');
   const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('no webgl2');
@@ -213,12 +215,15 @@ function build(dlg) {
   const grids = [mk(first), mk(() => 0), mk(() => 0), mk(() => 0)]; let oldGrid = grids[0], gridDirty = true, oldDirty = true; const bytes = new Uint8Array(G * G * 4);
   const now = { size: 90, turn: 0, mir: 0, n: 7, w: .5, depth: 0, bend: 0, swell: 0, rings: 0, drift: 0, c: S.c.map(lin) };
   const pan = { x: 2, y: 3, vx: 0, vy: 0 }, light = { x: 0, y: 0, by: 0 };
-  let seed = 1.37, seed0 = 1.37, shape0 = S.shape, wipe = null, rips = [], T = 0, W = 1, H = 1, dpr = 1, q = 1, aa = 2, slow = 0, quick = 0, raf = 0, last = 0, crisp = 0, shown = false;
+  let seed = 1.37, seed0 = 1.37, shape0 = S.shape, wipe = null, rips = [], T = 0, W = 1, H = 1, dpr = 1, q = 1, aa = 2, level = 4, best = 5, tried = 0, slow = 0, quick = 0, beat = 16.7, full = null, idle = 0, awake = null, raf = 0, last = 0, crisp = 0, shown = false;
 
   const upload = (g, unit) => { for (let i = 0; i < G * G; i++) { const v = Math.round((((g.a[i] % 4) + 4) % 4) / 4 * 65536) % 65536; bytes[i * 4] = v >> 8; bytes[i * 4 + 1] = v & 255; bytes[i * 4 + 3] = 255; } gl.activeTexture(gl.TEXTURE0 + unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, G, G, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes); };
   const fitSize = () => clamp(Math.sqrt(innerWidth * innerHeight / 110), 60, 130);
-  const size = () => { W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); };
+  const size = () => { W = innerWidth; H = innerHeight; const real = devicePixelRatio || 1; dpr = full ? Math.min(real, Math.sqrt(8.4e6 / (W * H))) : Math.min(real, 2); };   // full screen: every pixel the display has, up to 4K
   const base = () => S.size || fitSize();
+  const zoom = () => full ? Math.sqrt(W * H / (full.w * full.h)) : 1;   // like a video: a bigger screen shows the same picture larger, not more of it
+  // picture quality, worst to best: [share of the screen's pixels, samples per pixel]
+  const LEVELS = [[.4, 1], [.55, 1], [.75, 1], [1, 1], [1, 2], [1, 4]], setLevel = (n) => { level = clamp(n, 0, 5); [q, aa] = LEVELS[level]; slow = quick = 0; };
 
   function draw(k, samples, tapAt) {   // k = pixels per screen point
     const w = Math.round(W * k), h = Math.round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -242,7 +247,7 @@ function build(dlg) {
   function tick(ms) {
     raf = 0; if (!shown) return; const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; let busy = false;
     const e = 1 - Math.exp(-dt * 9), go = (k, v, tol = .0008) => { const d = v - now[k]; if (Math.abs(d) > tol) { now[k] += d * e; busy = true; } else now[k] = v; };
-    go('size', base(), .02); go('turn', S.turn); go('n', S.n, .004); go('w', S.w); go('depth', S.depth); go('bend', S.bend); go('swell', S.swell); go('rings', S.mode === 1 ? 1 : 0, .004); go('drift', S.mode === 2 ? 1 : 0, .004);
+    go('size', base() * zoom(), .02); go('turn', S.turn); go('n', S.n, .004); go('w', S.w); go('depth', S.depth); go('bend', S.bend); go('swell', S.swell); go('rings', S.mode === 1 ? 1 : 0, .004); go('drift', S.mode === 2 ? 1 : 0, .004);
     S.c.forEach((h, i) => lin(h).forEach((v, j) => { const d = v - now.c[i][j]; if (Math.abs(d) > .002) { now.c[i][j] += d * e; busy = true; } else now.c[i][j] = v; }));
     for (const g of new Set([grids[S.shape], oldGrid])) if (g.live) {
       let n = 0; const D = calm.matches ? 1 : 620; for (let i = 0; i < G * G; i++) { if (g.t0[i] < 0) continue; const t = (ms - g.t0[i]) / D; if (t < 0) { n++; continue; } if (t >= 1) { g.a[i] = ((g.to[i] % 4) + 4) % 4; g.t0[i] = -1; } else { g.a[i] = g.from[i] + (g.to[i] - g.from[i]) * back(t); n++; } }
@@ -253,8 +258,12 @@ function build(dlg) {
     if (wipe) { wipe.r += dt * wipe.v; wipe.v += dt * 900; if (wipe.r > Math.hypot(W, H) * 1.05) { wipe = null; } busy = true; }
     const alive = S.speed > 0 && (S.swell > 0 || S.bend > 0 || S.mode === 2 || S.shape === 3 || S.depth > 0);
     if (alive) { T += dt * S.speed * 2.2; if (S.depth > 0 && ms - light.by > 2500) { const x = Math.cos(T * .5) * W * .33, y = Math.sin(T * .37) * H * .3; light.x += (x - light.x) * dt; light.y += (y - light.y) * dt; } busy = true; }
-    // Keep it smooth on slower phones: fewer samples first, then fewer pixels. Speed back up when there is room.
-    if (busy && raw < 250) { slow = raw > 26 ? slow + 1 : Math.max(0, slow - .5); quick = raw < 18 ? quick + 1 : 0; if (slow > 10) { if (aa > 1) aa = 1; else q = Math.max(.4, q * .8); slow = 0; quick = -200; } else if (quick > 240 && q < 1) { q = Math.min(1, q * 1.2); quick = 0; } }
+    // Best picture that still keeps up with the display, whatever its refresh rate. Late frames step quality down; a smooth stretch tries one step up.
+    if (busy && raw > 3 && raw < 250) {
+      beat = clamp(Math.min(beat * 1.002, raw), 6.8, 16.9);
+      if (raw > beat * 1.55) { slow++; quick = 0; } else { slow = Math.max(0, slow - .34); quick++; }
+      if (slow > 7) { best = Math.max(level - 1, 0); setLevel(level - 1); tried = ms; } else if (quick * beat > 1600 && level < 5 && (level < best || ms - tried > 20000)) { best = Math.max(best, level + 1); setLevel(level + 1); tried = ms; }
+    }
     draw(dpr * q, aa); clearTimeout(crisp);
     if (busy) raf = requestAnimationFrame(tick); else crisp = setTimeout(() => shown && !raf && draw(dpr, 4), 120);   // at rest, one last frame at full quality
   }
@@ -278,10 +287,19 @@ function build(dlg) {
   }
   let hintT; const hint = (t, ms = 2800) => { const p = $('#ph'); p.textContent = t; p.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => p.classList.remove('on'), ms); };
   const mouse = matchMedia('(hover:hover)');
+  /* full screen, the way a video player does it: controls fade when the mouse rests, and the screen stays awake */
+  const stage = $('#fs'), FS = () => document.fullscreenElement || document.webkitFullscreenElement || null, goFull = stage.requestFullscreen || stage.webkitRequestFullscreen; let leftAt = 0;
+  if (!goFull || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) dlg.classList.add('nofs');
+  const toggleFull = () => { if (FS()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (!goFull) return; full0 = { w: innerWidth, h: innerHeight }; const r = goFull.call(stage, { navigationUI: 'hide' }); r?.catch?.(() => hint('This browser didn’t allow full screen')); };
+  const stir = () => { dlg.classList.remove('idle'); clearTimeout(idle); if (full) idle = setTimeout(function rest() { if (hands.size || pm.matches(':hover') || pm.classList.contains('peek') || document.activeElement?.type === 'color') idle = setTimeout(rest, 1200); else dlg.classList.add('idle'); }, 2600); };
+  const keepAwake = async (on) => { try { if (on && !awake) { awake = await navigator.wakeLock?.request('screen'); awake?.addEventListener('release', () => awake = null); } else if (!on) { await awake?.release(); awake = null; } } catch { awake = null; } };
+  const fullChanged = () => { const on = FS() === stage; if (!on && full) leftAt = performance.now(); full = on ? full0 : null; dlg.classList.toggle('full', on); const b = $('[data-do=full]'); b.innerHTML = svg(on ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); if (!on) dlg.classList.remove('hid'); setLevel(4); best = 5; size(); keepAwake(on); stir(); cv.focus({ preventScroll: true }); wake(); };
+  let full0 = null; document.addEventListener('fullscreenchange', fullChanged); document.addEventListener('webkitfullscreenchange', fullChanged);
+  dlg.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.movementX || e.movementY) stir(); }); dlg.addEventListener('pointerdown', stir);
   const hide = (h) => { dlg.classList.toggle('hid', h); if (h) { cv.focus(); hint(mouse.matches ? 'Press H or Esc to bring the controls back' : 'Press and hold to bring the controls back'); } else $('#ph').classList.remove('on'); };
   const hidden = () => dlg.classList.contains('hid');
   const shut = () => dlg.close();
-  const acts = { shuffle: () => shuffle(), surprise, hide: () => hide(true), exit: shut };
+  const acts = { shuffle: () => shuffle(), surprise, full: toggleFull, hide: () => hide(true), exit: shut };
 
   /* ---------- the controls ---------- */
   const pct = (v) => Math.round(v * 100) + '%';
@@ -341,17 +359,17 @@ function build(dlg) {
   dlg.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (space(e)) { e.preventDefault(); if (!e.repeat) shuffle(); return; }
-    if (e.key === 'Escape') { e.preventDefault(); return hidden() ? hide(false) : shut(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (FS()) return toggleFull(); if (performance.now() - leftAt < 400) return; return hidden() ? hide(false) : shut(); }
     if (e.target.type === 'color') return; const k = e.key.toLowerCase();
-    if (k === 'h') hide(!hidden()); else if (k === 'r') surprise(); else if (k === 'c') { const i = PALETTES.findIndex((p) => p.slice(1).join() === S.c.join()); S.c = PALETTES[(i + 1) % PALETTES.length].slice(1); view(); keep(); wake(); } else if (k >= '1' && k <= '4') { if (+k - 1 !== S.shape) { swap(+k - 1); view(); keep(); wake(); } } else return;
+    if (k === 'f') { if (!e.repeat) toggleFull(); } else if (k === 'h') hide(!hidden()); else if (k === 'r') surprise(); else if (k === 'c') { const i = PALETTES.findIndex((p) => p.slice(1).join() === S.c.join()); S.c = PALETTES[(i + 1) % PALETTES.length].slice(1); view(); keep(); wake(); } else if (k >= '1' && k <= '4') { if (+k - 1 !== S.shape) { swap(+k - 1); view(); keep(); wake(); } } else return;
     e.preventDefault();
   });
   dlg.addEventListener('keyup', (e) => { if (space(e)) e.preventDefault(); });   // so Space never also presses the focused button
-  dlg.addEventListener('cancel', (e) => { if (hidden()) { e.preventDefault(); hide(false); } });
-  dlg.addEventListener('close', () => { shown = false; cancelAnimationFrame(raf); raf = 0; clearTimeout(crisp); dlg.classList.remove('hid'); hands.clear(); });
+  dlg.addEventListener('cancel', (e) => { if (FS() || performance.now() - leftAt < 400) e.preventDefault(); else if (hidden()) { e.preventDefault(); hide(false); } });
+  dlg.addEventListener('close', () => { shown = false; if (FS()) toggleFull(); clearTimeout(idle); dlg.classList.remove('idle'); cancelAnimationFrame(raf); raf = 0; clearTimeout(crisp); dlg.classList.remove('hid'); hands.clear(); });
   addEventListener('resize', () => { if (shown) { size(); wake(); } });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (full) keepAwake(true); wake(); });
 
-  setup();
-  return { open() { size(); shown = true; dlg.classList.remove('hid'); dlg.showModal(); view(); cv.focus({ preventScroll: true }); now.size = base() * (calm.matches ? 1 : 1.35); now.w = calm.matches ? S.w : .08; wake(); } };
+  setup(); fullChanged();
+  return { open() { size(); shown = true; dlg.classList.remove('hid'); dlg.showModal(); view(); cv.focus({ preventScroll: true }); setLevel(4); now.size = base() * (calm.matches ? 1 : 1.35); now.w = calm.matches ? S.w : .08; wake(); } };
 }
