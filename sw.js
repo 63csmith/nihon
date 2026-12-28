@@ -1,7 +1,7 @@
 // Keeps the app opening without a connection. Bump VERSION when any file here changes.
-const VERSION = 'trip-v17';
+const VERSION = 'trip-v18';
 const FONTS = 'trip-fonts';
-const SHELL = ['./', './index.html', './config.js', './map-zoom.js', './geo.json', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const SHELL = ['./', './index.html', './config.js', './map-zoom.js', './pattern.js', './geo.json', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 let hadOld = false;
 self.addEventListener('install', (e) => e.waitUntil(caches.keys().then((ks) => { hadOld = ks.some((k) => k.startsWith('trip-v') && k !== VERSION); }).then(() => caches.open(VERSION)).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
