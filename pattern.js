@@ -157,7 +157,30 @@ function pluck(i, late = 0, loud = .5) {
 }
 
 let app;
-export function start(dlg) { (app ||= build(dlg)).open(); }
+export function start(dlg) {
+  if (!app) { try { app = build(dlg); } catch (e) { console.warn('Pattern machine: using the simple version.', e); app = simple(dlg); } }
+  app.open();
+}
+
+/* For browsers with no 3D graphics (an iPhone in Lockdown Mode, for one): the ribbons as plain shapes. Tap to turn, Space to shuffle, Esc to leave. */
+function simple(dlg) {
+  dlg.innerHTML = `<svg style="position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation" aria-hidden="true"></svg><div style="position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center"><button data-do="shuffle" style="background:var(--pink);color:var(--deep);border:4px solid #111;min-height:54px;padding-inline:22px">Shuffle</button><button data-do="exit" style="background:var(--pink);color:var(--deep);border:4px solid #111;min-height:54px;padding-inline:22px">Close</button></div>`;
+  const sv = dlg.querySelector('svg'); let ps = [];
+  const turn = () => sv.querySelectorAll('.p').forEach((e, i) => e.style.transform = `translate(${ps[i].x}px,${ps[i].y}px) rotate(${ps[i].r * 90}deg)`);
+  const lay = () => {
+    const W = innerWidth, H = innerHeight, u = Math.max(10, Math.round(Math.sqrt(W * H / 110) / 7)), Z = u * 7, h = Z / 2, C = Math.ceil(W / Z) + 1, R = Math.ceil(H / Z) + 1, box = `x="${-h}" y="${-h}" width="${Z}" height="${Z}"`;
+    const ring = (c) => [7, 6, 5, 4, 3, 2, 1].map((k) => `<circle cx="${c}" cy="${c}" r="${k * u}" fill="${k % 2 ? '#111' : '#fff'}"/>`).join('');
+    ps = []; for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) ps.push({ x: x * Z, y: y * Z, r: layout(x, y) });
+    sv.innerHTML = `<defs><clipPath id="ec"><rect ${box}/></clipPath><g id="ep" clip-path="url(#ec)"><rect ${box} fill="#fff"/>${ring(h)}${ring(-h)}</g></defs>` + ps.map((_, i) => `<use href="#ep" class="p" data-i="${i}" style="cursor:pointer;transition:transform ${calm.matches ? 0 : .45}s cubic-bezier(.3,1.3,.5,1)"/>`).join(''); turn();
+  };
+  const shuffle = () => { for (const p of ps) p.r += Math.floor(Math.random() * 4); turn(); };
+  dlg.addEventListener('click', (e) => { const d = e.target.dataset; if (d.do === 'shuffle') shuffle(); else if (d.do === 'exit') dlg.close(); else if (d.i) { ps[d.i].r++; turn(); } });
+  dlg.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) shuffle(); } }); dlg.addEventListener('keyup', (e) => { if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('resize', () => dlg.open && lay());
+  return { open() { dlg.showModal(); lay(); } };
+}
+// how the ribbons start out: full rings at every other crossing, winding bands between them
+const layout = (x, y) => { const a = x >> 1, b = y >> 1, t = [[0, 1], [3, 2]][y % 2][x % 2]; return (a + b) % 2 === 0 ? (t + 2) % 4 : (a % 2 ? 1 : 0) + (x % 2 === y % 2 ? 0 : 2); };
 
 function build(dlg) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
@@ -167,7 +190,7 @@ function build(dlg) {
 <p class="keys"><kbd>Space</kbd> shuffles, <kbd>H</kbd> hides this, <kbd>Esc</kbd> goes back</p></div>`;
   const $ = (q) => dlg.querySelector(q), cv = $('canvas'), pm = $('#pm'), pp = $('#pp');
   const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-  if (!gl) { dlg.innerHTML = ''; app = null; throw new Error('no webgl2'); }
+  if (!gl) throw new Error('no webgl2');
 
   /* ---------- graphics setup ---------- */
   let prog, U, tex;
@@ -186,7 +209,7 @@ function build(dlg) {
   if (calm.matches) S.speed = 0;
   // the pieces: where each one is turned to, and how it gets there
   const mk = (f) => ({ a: new Float32Array(G * G).map((_, i) => f(i % G, i >> 6)), from: new Float32Array(G * G), to: new Float32Array(G * G), t0: new Float64Array(G * G).fill(-1), live: 0 });
-  const first = (x, y) => { const a = x >> 1, b = y >> 1, t = [[0, 1], [3, 2]][y % 2][x % 2]; return (a + b) % 2 === 0 ? (t + 2) % 4 : (a % 2 ? 1 : 0) + (x % 2 === y % 2 ? 0 : 2); };
+  const first = layout;
   const grids = [mk(first), mk(() => 0), mk(() => 0), mk(() => 0)]; let oldGrid = grids[0], gridDirty = true, oldDirty = true; const bytes = new Uint8Array(G * G * 4);
   const now = { size: 90, turn: 0, mir: 0, n: 7, w: .5, depth: 0, bend: 0, swell: 0, rings: 0, drift: 0, c: S.c.map(lin) };
   const pan = { x: 2, y: 3, vx: 0, vy: 0 }, light = { x: 0, y: 0, by: 0 };
