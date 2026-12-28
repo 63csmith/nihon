@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <style>
 /* Phone first: one column, thumb-reach tabs. Indigo cotton, sakura pink for whatever you chose. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141a2e);--soft:light-dark(#f2f5fb,#1c2440);--ink:light-dark(#1b2342,#eef0fa);--mute:light-dark(#586081,#a8afcc);--line:light-dark(#dde2ee,#303a5c);--hd:light-dark(#27407f,#1b2750);--pink:#f7b4c3;--deep:#1b2342;--sea:light-dark(#c6dff0,#1a2a4d);--go:light-dark(#27407f,#f7b4c3);--ongo:light-dark(#fff,#1b2342);--c0:light-dark(#0f7399,#72cbee);--c1:light-dark(#b8386a,#f79bbb);--c2:light-dark(#4c7431,#a9d48a);--c3:light-dark(#4450b8,#aab4ff);--on:light-dark(#fff,#141a2e)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141a2e);--soft:light-dark(#f2f5fb,#1c2440);--ink:light-dark(#1b2342,#eef0fa);--mute:light-dark(#586081,#a8afcc);--line:light-dark(#dde2ee,#303a5c);--hd:light-dark(#27407f,#1b2750);--chip:light-dark(#46609f,#36426f);--pink:#f7b4c3;--deep:#1b2342;--sea:light-dark(#c6dff0,#1a2a4d);--go:light-dark(#27407f,#f7b4c3);--ongo:light-dark(#fff,#1b2342);--c0:light-dark(#0f7399,#72cbee);--c1:light-dark(#b8386a,#f79bbb);--c2:light-dark(#4c7431,#a9d48a);--c3:light-dark(#4450b8,#aab4ff);--on:light-dark(#fff,#141a2e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{margin:0;background:var(--hd);color:var(--ink);font:500 17px/1.45 "Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow:hidden}
@@ -21,7 +21,7 @@ button,.btn,input:not([type=checkbox]),select,textarea{min-height:48px;border:1p
 .sm{font-size:15px}.mute{color:var(--mute)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.wave{background-color:var(--hd);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='1.5'%3E%3Ccircle cx='28' cy='28' r='27'/%3E%3Ccircle cx='28' cy='28' r='19'/%3E%3Ccircle cx='28' cy='28' r='11'/%3E%3Cpath d='M0 1a27 27 0 0 1 27 27M0 9a19 19 0 0 1 19 19M0 17a11 11 0 0 1 11 11M56 1a27 27 0 0 0-27 27M56 9a19 19 0 0 0-19 19M56 17a11 11 0 0 0-11 11'/%3E%3C/svg%3E")}
+.wave{background-color:var(--hd);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='108' height='54'%3E%3Cdefs%3E%3Cg id='f' stroke='%23fff'%3E%3Ccircle r='54'/%3E%3Ccircle r='45'/%3E%3Ccircle r='36'/%3E%3Ccircle r='27'/%3E%3Ccircle r='18'/%3E%3Ccircle r='9'/%3E%3C/g%3E%3Cmask id='m'%3E%3Cuse href='%23f' x='0' y='0'/%3E%3Cuse href='%23f' x='108' y='0'/%3E%3Cuse href='%23f' x='54' y='27'/%3E%3Cuse href='%23f' x='0' y='54'/%3E%3Cuse href='%23f' x='108' y='54'/%3E%3Cuse href='%23f' x='54' y='81'/%3E%3Cuse href='%23f' x='0' y='108'/%3E%3Cuse href='%23f' x='108' y='108'/%3E%3C/mask%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='%23f3d9a4' fill-opacity='.3' mask='url(%23m)'/%3E%3C/svg%3E")}
 #login,#app{height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column}
 </style></head><body class="wave">
 
@@ -31,8 +31,8 @@ button,.btn,input:not([type=checkbox]),select,textarea{min-height:48px;border:1p
 #login input{background:#fff;color:var(--deep);border:0;font-size:22px;min-height:58px;font-weight:700}
 #login .go{background:var(--pink);color:var(--deep);border:0;min-height:58px;font-size:19px}
 #login :focus-visible{outline-color:#fff}#err{background:#fff;color:#9c1f45;border-radius:12px;padding:10px 14px;font-weight:700}
-#names{display:flex;flex-wrap:wrap;gap:8px}#names button{background:#ffffff24;color:#fff;border:0}
-#login .quiet{color:#fff}
+#names{display:flex;flex-wrap:wrap;gap:8px}#names button{background:var(--chip);color:#fff;border:0}
+#login .quiet{color:#fff}#login h1,#login p,#login label,#login .quiet,header h1,#sync{text-shadow:0 0 3px var(--hd),0 0 3px var(--hd),0 0 6px var(--hd),0 0 6px var(--hd),0 0 9px var(--hd)}#err{text-shadow:none!important}
 #boot{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700;margin:0}#boot:has(~#login:not([hidden])),#boot:has(~#app:not([hidden])){display:none}
 </style>
 <p id="boot" role="status">Opening the trip…</p>
@@ -47,9 +47,9 @@ button,.btn,input:not([type=checkbox]),select,textarea{min-height:48px;border:1p
 header{color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 10px;flex:none}
 header>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:27px}
 #sync{flex:1;text-align:right;font-size:14px;line-height:1.2;opacity:.9}
-#mebtn{background:#ffffff24;color:#fff;border:0;min-height:44px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mebtn{background:var(--chip);color:#fff;border:0;min-height:44px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stops{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:6px;margin-top:12px}
-#stops button{background:#ffffff1c;color:#fff;border:0;padding:6px 4px;line-height:1.15;font-size:15px;min-height:54px}#stops small{display:block;font-size:13px;font-weight:500}
+#stops button{background:var(--chip);color:#fff;border:0;padding:6px 4px;line-height:1.15;font-size:15px;min-height:54px}#stops small{display:block;font-size:13px;font-weight:500}
 #stops [aria-pressed=true]{background:var(--pink);color:var(--deep)}header :focus-visible{outline-color:#fff}
 #view{flex:1;overflow-y:auto;background:var(--bg);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #list{padding:16px 16px 32px}
