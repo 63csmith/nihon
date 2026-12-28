@@ -102,9 +102,14 @@ dialog h2{font-size:25px;overflow-wrap:anywhere;padding-right:80px}dialog .x{pos
 #body{display:grid;gap:14px;margin-top:12px}#body label{display:grid;gap:4px;font-weight:700;font-size:15px}#body label>*{font-size:17px;font-weight:500;width:100%}#ty button{flex:1}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pick{width:100%;text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}.pick span{color:var(--mute);font-weight:500;flex:none;font-size:15px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--deep);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 24px);min-height:48px;z-index:9;box-shadow:0 4px 18px #0006}#toast button{background:var(--pink);color:var(--deep);border:0;min-height:40px}
+/* the hidden page */
+#egg{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#111;overflow:hidden}#eg{display:block;width:100%;height:100%;touch-action:manipulation}#eg .p{cursor:pointer;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}#eb{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center;pointer-events:none}#eb button{pointer-events:auto;background:var(--pink);color:var(--deep);border:4px solid #111;min-height:52px;padding-inline:22px}@media(prefers-reduced-motion:reduce){#eg .p{transition:none}}
+#title,#lt{user-select:none;-webkit-user-select:none;touch-action:manipulation}
 </style>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><button class="x" id="dx">Close</button><div id="body"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<dialog id="egg" aria-label="Secret pattern"><svg id="eg" aria-hidden="true"></svg><div id="eb"><button id="es">Shuffle</button><button id="ex">Close</button></div></dialog>
 
 <script src="config.js"></script>
 <script src="map-zoom.js"></script>
@@ -319,6 +324,20 @@ function form(id,def,keep){const x=keep||(id?{...get(id)}:{name:'',day:'',time:'
   stop=o.leg||stop;return store.add({kind:k,leg:x.leg||S().id,...o,who:k==='do'?{[me]:true}:{}}).then(n=>{if(x.look)go('stays');else if(k==='do'&&get(n)&&!shown(get(n))){all();render()}toast('Added '+o.name);return n}).catch(()=>{toast('That didn’t save. Try again.');form(null,null,{...x,...o});return null})};
  $('fm').onsubmit=e=>{e.preventDefault();save()};if($('pb'))$('pb').onclick=()=>save().then(n=>n&&setPin(n));if($('td'))$('td').onclick=()=>{dlg.close();put(id,{gone:true},'Deleted '+x.name)}}
 $('mebtn').onclick=()=>{open('Hi, '+me,`<p>Your votes are saved under this name. Open the link on another phone, use the same name, and they’ll be there.</p><div class="row"><button id="sw">I’m someone else</button><button id="lo" class="quiet">Sign out</button></div>${store.merge?`<details><summary style="cursor:pointer;min-height:44px;padding-top:10px">Someone listed twice?</summary><div style="display:grid;gap:12px"><label>This name<select id="ma">${opts([['','Pick a name'],...D.people.map(n=>[n,n])],'')}</select></label><label>is really<select id="mb">${opts([['','Pick a name'],...D.people.map(n=>[n,n])],'')}</select></label><button id="mg">Combine them</button><p id="mm" class="sm mute" role="status">Everyone will see one name, with both sets of votes. You can’t undo this in the app.</p></div></details>`:''}${store.demo?'<p class="sm mute">This is the mockup. Nothing here changes the Google Sheet.</p>':''}`);if($('mg'))$('mg').onclick=()=>{const a=$('ma').value,b=$('mb').value;if(!a||!b||a===b){$('mm').textContent='Pick two different names.';return}if((a+'='+b).length>24){$('mm').textContent='Those names are too long to combine here.';return}dlg.close();store.merge(a,b).then(()=>toast(a+' is now '+b))};$('sw').onclick=()=>{dlg.close();me='';mem.set('me',null);login(2)};$('lo').onclick=()=>{dlg.close();store.stop?.();me=code='';mem.set('me',null);mem.set('code',null);if(!store.demo)try{history.replaceState(null,'',location.pathname)}catch{}login(1)}};
+
+/* ---------- the hidden page: tap the trip's title five times ----------
+   One square piece with two sets of rings, each centered on a corner. Seven equal stripes per side read the same
+   from both ends, so any piece lines up with its neighbors whichever way it is turned. */
+{const egg=$('egg'),sv=$('eg');let n=0,last=0,ps=[];
+ const lay=mix=>{const W=innerWidth,H=innerHeight,u=Math.max(10,Math.round(Math.sqrt(W*H/110)/7)),Z=u*7,h=Z/2,ring=c=>[7,6,5,4,3,2,1].map(k=>`<circle cx="${c}" cy="${c}" r="${k*u}" fill="${k%2?'#111':'#fff'}"/>`).join('');
+  const C=Math.ceil(W/Z)+1,R=Math.ceil(H/Z)+1,ox=Math.round((W-C*Z)/2),oy=Math.round((H-R*Z)/2);ps=[];
+  for(let y=0;y<R;y++)for(let x=0;x<C;x++){/* full rings at every other crossing, winding bands between them */
+   const a=x>>1,b=y>>1,hub=(a+b)%2===0,t=[[0,1],[3,2]][y%2][x%2];ps.push({x:ox+x*Z+h,y:oy+y*Z+h,r:mix?Math.floor(Math.random()*4):hub?(t+2)%4:(a%2?1:0)+(x%2===y%2?0:2)})}
+  sv.innerHTML=`<defs><clipPath id="ec"><rect x="${-h}" y="${-h}" width="${Z}" height="${Z}"/></clipPath><g id="ep" clip-path="url(#ec)"><rect x="${-h}" y="${-h}" width="${Z}" height="${Z}" fill="#fff"/>${ring(h)}${ring(-h)}</g></defs>`+ps.map((p,i)=>`<use href="#ep" class="p" data-i="${i}"/>`).join('');turn()};
+ const turn=()=>sv.querySelectorAll('.p').forEach((e,i)=>e.style.transform=`translate(${ps[i].x}px,${ps[i].y}px) rotate(${ps[i].r*90}deg)`);
+ const knock=()=>{const t=Date.now();n=t-last<700?n+1:1;last=t;if(n===5){n=0;egg.showModal();lay()}};$('title').addEventListener('click',knock);$('lt').addEventListener('click',knock);
+ sv.onclick=e=>{const i=e.target.closest('.p')?.dataset.i;if(i!==undefined){ps[i].r++;turn()}};
+ $('es').onclick=()=>{for(const p of ps)p.r+=Math.floor(Math.random()*4);turn()};$('ex').onclick=()=>egg.close();egg.onclose=()=>sv.innerHTML='';addEventListener('resize',()=>egg.open&&lay())}
 
 /* ---------- map ---------- */
 const mx=l=>l-135,my=l=>-(Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI)+38.6,ilat=y=>(Math.atan(Math.exp((38.6-y)*Math.PI/180))*360/Math.PI)-90;
